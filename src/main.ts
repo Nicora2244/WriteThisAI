@@ -1,0 +1,403 @@
+import { AudioCapture, type SourceKind } from './audio/capture.ts';
+import { Segmenter } from './core/segmenter.ts';
+import { highlight, isQuestion, type Span } from './core/highlight.ts';
+import { isNumberFragment, joinNumberFragments } from './core/text.ts';
+import { MODELS } from './asr/whisper.ts';
+import type { WorkerIn, WorkerOut } from './asr/worker.ts';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const ui = {
+  status: $('status'),
+  model: $<HTMLSelectElement>('model'),
+  load: $<HTMLButtonElement>('load'),
+  progress: $('progress'),
+  srcTab: $<HTMLButtonElement>('srcTab'),
+  srcMic: $<HTMLButtonElement>('srcMic'),
+  srcFile: $<HTMLInputElement>('srcFile'),
+  srcFileLabel: $('srcFileLabel'),
+  stop: $<HTMLButtonElement>('stop'),
+  clear: $<HTMLButtonElement>('clear'),
+  copy: $<HTMLButtonElement>('copy'),
+  silent: $<HTMLInputElement>('silent'),
+  level: $('level'),
+  activity: $('activity'),
+  silence: $<HTMLInputElement>('silence'),
+  silenceOut: $<HTMLOutputElement>('silenceOut'),
+  transcript: $<HTMLOListElement>('transcript'),
+  empty: $('empty'),
+  toBottom: $<HTMLButtonElement>('toBottom'),
+  facts: $<HTMLUListElement>('facts'),
+  questions: $<HTMLUListElement>('questions'),
+};
+
+// ---------- Model ----------
+for (const [key, m] of Object.entries(MODELS)) ui.model.add(new Option(m.label, key, key === 'small', key === 'small'));
+
+const worker = new Worker(new URL('./asr/worker.ts', import.meta.url), { type: 'module' });
+const post = (m: WorkerIn, transfer: Transferable[] = []) => worker.postMessage(m, transfer);
+let ready = false;
+const fileProgress = new Map<string, { loaded: number; total: number }>();
+
+function setStatus(text: string, cls: '' | 'ok' | 'warn' = '') {
+  ui.status.textContent = text;
+  ui.status.className = `pill ${cls}`;
+}
+
+function setSourcesEnabled(on: boolean) {
+  ui.srcTab.disabled = ui.srcMic.disabled = ui.srcFile.disabled = !on;
+  ui.srcFileLabel.setAttribute('aria-disabled', String(!on));
+}
+
+ui.load.onclick = () => {
+  ready = false;
+  fileProgress.clear();
+  setSourcesEnabled(false);
+  ui.load.disabled = ui.model.disabled = true;
+  ui.progress.hidden = false;
+  setStatus('Descargando modelo…');
+  // Dev-only benchmarking: ?enc=fp16&dec=q4 overrides the weight precision.
+  const q = new URLSearchParams(location.search);
+  const dtype: Record<string, string> = {};
+  if (import.meta.env.DEV && q.get('enc')) dtype.encoder_model = q.get('enc')!;
+  if (import.meta.env.DEV && q.get('dec')) dtype.decoder_model_merged = q.get('dec')!;
+  post({ type: 'load', modelKey: ui.model.value, dtype });
+};
+
+// ---------- Transcript state (memory only) ----------
+interface Pending {
+  li: HTMLLIElement;
+  emittedAt: number;
+  clock: string;
+  startMs: number;
+  endMs: number;
+}
+/** The most recent finished card, so dictated numbers can be joined into it. */
+let lastCard: {
+  /** Id of the last segment merged into this card (to check the next one follows it). */
+  id: number;
+  /** Id of the card's line in `lines` (the first segment's id). */
+  lineId: number;
+  li: HTMLLIElement;
+  text: string;
+  lang: string;
+  endMs: number;
+  isNum: boolean;
+  factLi: HTMLLIElement | null;
+} | null = null;
+const pending = new Map<number, Pending>();
+let nextId = 1;
+let stickToBottom = true;
+
+const clock = () => new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+/** Position inside a practice file, e.g. 01:23. */
+const filePos = (ms: number) => {
+  const t = Math.floor(ms / 1000);
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+};
+let sourceKind: SourceKind | null = null;
+
+/** Plain-text copy of everything transcribed so far (kept only in this page). */
+const lines: { id: number; time: string; lang: string; text: string }[] = [];
+
+function renderSpans(el: HTMLElement, spans: Span[]) {
+  el.replaceChildren(
+    ...spans.map((s) => {
+      if (s.kind === 'text') return document.createTextNode(s.text);
+      const m = document.createElement('mark');
+      m.className = s.kind;
+      m.textContent = s.text;
+      return m;
+    }),
+  );
+}
+
+function scrollIfNeeded() {
+  if (stickToBottom) ui.transcript.scrollTop = ui.transcript.scrollHeight;
+}
+
+ui.transcript.addEventListener('scroll', () => {
+  const t = ui.transcript;
+  stickToBottom = t.scrollHeight - t.scrollTop - t.clientHeight < 40;
+  ui.toBottom.hidden = stickToBottom;
+});
+ui.toBottom.onclick = () => {
+  stickToBottom = true;
+  ui.toBottom.hidden = true;
+  scrollIfNeeded();
+};
+
+function addPending(c: string, startMs: number, endMs: number): number {
+  const id = nextId++;
+  const li = document.createElement('li');
+  li.className = 'utt pending';
+  li.innerHTML = `<div class="meta"><span>${c}</span><span>transcribiendo…</span></div><div class="text">…</div>`;
+  ui.transcript.append(li);
+  ui.empty.hidden = true;
+  pending.set(id, { li, emittedAt: performance.now(), clock: c, startMs, endMs });
+  scrollIfNeeded();
+  updateActivity();
+  return id;
+}
+
+function addSideItem(list: HTMLUListElement, time: string, lang: string, spans: Span[]): HTMLLIElement {
+  const li = document.createElement('li');
+  const t = document.createElement('span');
+  t.className = 't';
+  t.textContent = `${time} ${lang.toUpperCase()}`;
+  const body = document.createElement('span');
+  renderSpans(body, spans);
+  li.append(t, body);
+  list.append(li);
+  list.scrollTop = list.scrollHeight;
+  return li;
+}
+
+/** Facts panel entry: the highlighted pieces of a phrase, joined with " · ". */
+function factSpans(spans: Span[]): Span[] {
+  return spans
+    .filter((s) => s.kind !== 'text')
+    .flatMap((s, i) => (i ? [{ text: ' · ', kind: 'text' as const }, s] : [s]));
+}
+
+function onResult(r: Extract<WorkerOut, { type: 'result' }>) {
+  const p = pending.get(r.id);
+  if (!p) return; // cleared meanwhile
+  pending.delete(r.id);
+  updateActivity();
+  if (import.meta.env.DEV) dbg.results.push(`${r.id} ${r.ms}ms ${r.dropped ? 'DROPPED' : ''} ${r.text.length}ch`);
+  if (r.dropped) {
+    p.li.remove();
+    return;
+  }
+
+  // Dictated numbers come in pieces ("2-0-0" … "8456" … "5017"): join them into one card.
+  const isNum = isNumberFragment(r.text);
+  if (isNum && lastCard?.isNum && lastCard.id === r.id - 1 && p.startMs - lastCard.endMs < 2500) {
+    const c = lastCard;
+    c.text = joinNumberFragments(c.text, r.text);
+    c.endMs = p.endMs;
+    renderSpans(c.li.querySelector('.text') as HTMLElement, highlight(c.text));
+    const line = lines.find((l) => l.id === c.lineId);
+    if (line) line.text = c.text;
+    if (c.factLi) renderSpans(c.factLi.lastElementChild as HTMLElement, factSpans(highlight(c.text)));
+    c.id = r.id;
+    p.li.remove();
+    scrollIfNeeded();
+    return;
+  }
+  const latency = Math.round(performance.now() - p.emittedAt);
+  const role = r.lang === 'en' ? 'EN · proveedor' : 'ES · paciente';
+  p.li.className = `utt ${r.lang}`;
+  const meta = p.li.querySelector('.meta')!;
+  meta.innerHTML = '';
+  const tag = Object.assign(document.createElement('span'), { className: 'tag', textContent: role });
+  const time = Object.assign(document.createElement('span'), { textContent: p.clock });
+  const lat = Object.assign(document.createElement('span'), {
+    textContent: `${(latency / 1000).toFixed(1)} s`,
+    title: `Modelo: ${r.ms} ms · total desde el fin de la frase: ${latency} ms`,
+  });
+  meta.append(tag, time, lat);
+  const flag = (textContent: string, title: string) =>
+    meta.append(Object.assign(document.createElement('span'), { className: 'flag', textContent, title }));
+  if (r.langFixed) flag('↺ idioma', 'Whisper dudó del idioma; se corrigió según las palabras escritas');
+  else if (r.langConfidence < 0.7) flag('⚠ idioma dudoso', `Confianza del idioma: ${Math.round(r.langConfidence * 100)} %`);
+  if (r.looped) flag('🔁 repetición recortada', 'El modelo repitió una frase varias veces; se dejó una sola vez');
+  const q = isQuestion(r.text);
+  if (q) meta.append(Object.assign(document.createElement('span'), { textContent: '❓ pregunta' }));
+
+  lines.push({ id: r.id, time: p.clock, lang: r.lang.toUpperCase(), text: r.text });
+  lines.sort((a, b) => a.id - b.id);
+  const spans = highlight(r.text);
+  renderSpans(p.li.querySelector('.text') as HTMLElement, spans);
+
+  const facts = factSpans(spans);
+  const factLi = facts.length ? addSideItem(ui.facts, p.clock, r.lang, facts) : null;
+  lastCard = { id: r.id, lineId: r.id, li: p.li, text: r.text, lang: r.lang, endMs: p.endMs, isNum, factLi };
+  if (q) addSideItem(ui.questions, p.clock, r.lang, [{ text: r.text, kind: 'text' }]);
+  scrollIfNeeded();
+}
+
+worker.onmessage = (e: MessageEvent<WorkerOut>) => {
+  const m = e.data;
+  if (m.type === 'progress') {
+    fileProgress.set(m.file, { loaded: m.loaded, total: m.total });
+    let loaded = 0;
+    let total = 0;
+    fileProgress.forEach((f) => ((loaded += f.loaded), (total += f.total)));
+    (ui.progress.firstElementChild as HTMLElement).style.width = `${(100 * loaded) / total}%`;
+    setStatus(`Descargando modelo… ${Math.round(total / 1e6)} MB`);
+  } else if (m.type === 'ready') {
+    ready = true;
+    ui.progress.hidden = true;
+    ui.load.disabled = ui.model.disabled = false;
+    ui.load.textContent = 'Cambiar modelo';
+    setSourcesEnabled(!capture.active);
+    const gpu = m.device === 'webgpu';
+    setStatus(
+      `Listo · ${ui.model.value} · ${gpu ? 'GPU' : 'sin GPU (lento)'} · ${(m.loadMs / 1000).toFixed(0)} s`,
+      gpu ? 'ok' : 'warn',
+    );
+  } else if (m.type === 'result') {
+    onResult(m);
+  } else if (m.type === 'error') {
+    if (m.id !== undefined) {
+      pending.get(m.id)?.li.remove();
+      pending.delete(m.id);
+      updateActivity();
+    } else {
+      ui.progress.hidden = true;
+      ui.load.disabled = ui.model.disabled = false;
+    }
+    setStatus(`Error: ${m.message}`, 'warn');
+    console.error(m.message);
+  }
+};
+
+// ---------- Audio -> segments ----------
+const capture = new AudioCapture();
+const segmenter = new Segmenter();
+let lastLevel = 0;
+/** The previous segment was cut while the speaker was still talking. */
+let prevSegmentForced = false;
+let speaking = false;
+
+// Dev-only counters for debugging from the console (never stores content).
+const dbg = { chunks: 0, segments: [] as string[], results: [] as string[] };
+if (import.meta.env.DEV) {
+  (window as any).__dbg = dbg;
+  // __bench(file, runs): decode an audio file to 16 kHz and time the model alone.
+  (window as any).__bench = async (file: File, runs = 5) => {
+    const ctx = new OfflineAudioContext(1, 1, 16000);
+    const buf = await ctx.decodeAudioData(await file.arrayBuffer());
+    const audio = buf.getChannelData(0).slice(0, 16000 * 8); // first 8 s
+    return new Promise((resolve) => {
+      const prev = worker.onmessage;
+      worker.onmessage = (e: MessageEvent<WorkerOut>) => {
+        if (e.data.type === 'bench' || e.data.type === 'error') {
+          worker.onmessage = prev;
+          resolve(e.data);
+        }
+      };
+      post({ type: 'bench', audio, runs });
+    });
+  };
+}
+
+capture.onChunk = (c) => {
+  dbg.chunks++;
+  segmenter.push(c);
+};
+segmenter.onLevel = (db, s) => {
+  lastLevel = db;
+  speaking = s;
+};
+segmenter.onSegment = (s) => {
+  dbg.segments.push(`${s.startMs}-${s.endMs}${s.forced ? ' forced' : ''}`);
+  if (!ready) return;
+  const id = addPending(sourceKind === 'file' ? filePos(s.startMs) : clock(), s.startMs, s.endMs);
+  post({ type: 'transcribe', id, audio: s.audio, continues: prevSegmentForced }, [s.audio.buffer]);
+  prevSegmentForced = s.forced;
+};
+
+function drawMeter() {
+  const pct = Math.max(0, Math.min(100, ((lastLevel + 60) / 50) * 100));
+  ui.level.style.width = capture.active ? `${pct}%` : '0';
+  ui.level.classList.toggle('speaking', speaking && capture.active);
+  requestAnimationFrame(drawMeter);
+}
+requestAnimationFrame(drawMeter);
+
+function updateActivity() {
+  const n = pending.size;
+  ui.activity.textContent = !capture.active
+    ? n ? `Procesando ${n}…` : 'Inactivo'
+    : n > 1 ? `Escuchando · ${n} frases en cola` : 'Escuchando';
+}
+
+async function startSource(kind: SourceKind, file?: File) {
+  try {
+    segmenter.reset();
+    prevSegmentForced = false;
+    lastCard = null;
+    sourceKind = kind;
+    await capture.start(kind, file, { silent: ui.silent.checked });
+    setSourcesEnabled(false);
+    ui.stop.disabled = false;
+    updateActivity();
+  } catch (err) {
+    await capture.stop();
+    const msg = err instanceof Error ? err.message : String(err);
+    // Cancelling Chrome's share dialog is not an error worth shouting about.
+    if (!/Permission denied|NotAllowedError|AbortError/i.test(msg)) setStatus(msg, 'warn');
+  }
+}
+
+async function stopSource() {
+  await capture.stop();
+  segmenter.flush();
+  ui.stop.disabled = true;
+  setSourcesEnabled(ready);
+  updateActivity();
+}
+
+ui.srcTab.onclick = () => startSource('tab');
+ui.srcMic.onclick = () => startSource('mic');
+ui.srcFile.onchange = () => {
+  const f = ui.srcFile.files?.[0];
+  ui.srcFile.value = '';
+  if (f) startSource('file', f);
+};
+ui.stop.onclick = stopSource;
+capture.onEnded = stopSource;
+
+ui.silence.oninput = () => {
+  const ms = Number(ui.silence.value);
+  ui.silenceOut.textContent = `${(ms / 1000).toFixed(2)} s`;
+  segmenter.setOptions({ minSilenceMs: ms });
+};
+
+// ---------- Clear (two clicks, no dialogs) ----------
+let armTimer = 0;
+ui.clear.onclick = () => {
+  if (!armTimer) {
+    ui.clear.textContent = '¿Seguro? Clic otra vez';
+    armTimer = window.setTimeout(() => {
+      armTimer = 0;
+      ui.clear.textContent = '🗑 Borrar todo';
+    }, 3000);
+    return;
+  }
+  clearTimeout(armTimer);
+  armTimer = 0;
+  ui.clear.textContent = '🗑 Borrar todo';
+  pending.clear();
+  lines.length = 0;
+  lastCard = null;
+  ui.transcript.replaceChildren();
+  ui.facts.replaceChildren();
+  ui.questions.replaceChildren();
+  ui.empty.hidden = false;
+  updateActivity();
+};
+
+// ---------- Font size (not stored) ----------
+let font = 18;
+const setFont = (px: number) => {
+  font = Math.max(14, Math.min(30, px));
+  document.documentElement.style.setProperty('--font', `${font}px`);
+};
+$('fontUp').onclick = () => setFont(font + 2);
+$('fontDown').onclick = () => setFont(font - 2);
+
+// ---------- Copy transcript (clipboard only; nothing is saved) ----------
+ui.copy.onclick = async () => {
+  const text = lines.map((l) => `[${l.time}] ${l.lang}: ${l.text}`).join('\n');
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    ui.copy.textContent = '✓ Copiado';
+  } catch {
+    ui.copy.textContent = 'No se pudo copiar';
+  }
+  setTimeout(() => (ui.copy.textContent = '📋 Copiar texto'), 1500);
+};

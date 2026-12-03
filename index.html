@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Transcriptor de Llamada</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <h1>Transcriptor</h1>
+      <span id="status" class="pill">Modelo sin cargar</span>
+      <span class="spacer"></span>
+      <button id="fontDown" class="icon" title="Letra más pequeña">A−</button>
+      <button id="fontUp" class="icon" title="Letra más grande">A+</button>
+    </header>
+
+    <section class="controls">
+      <div class="row">
+        <select id="model" aria-label="Modelo"></select>
+        <button id="load">Cargar modelo</button>
+        <div id="progress" class="progress" hidden><div></div></div>
+      </div>
+      <div class="row">
+        <button id="srcTab" class="primary" disabled>🎧 Audio de la llamada</button>
+        <button id="srcMic" disabled>🎤 Micrófono</button>
+        <label class="btn" id="srcFileLabel" aria-disabled="true">📁 Archivo de práctica<input id="srcFile" type="file" accept="audio/*,video/*" disabled hidden /></label>
+        <label class="small muted" title="Transcribe el archivo sin reproducirlo por los parlantes (más rápido)"><input id="silent" type="checkbox" checked /> 🔇 sin sonido</label>
+        <button id="stop" disabled>⏹ Detener</button>
+        <span class="spacer"></span>
+        <button id="copy" title="Copia toda la transcripción al portapapeles">📋 Copiar texto</button>
+        <button id="clear" class="danger">🗑 Borrar todo</button>
+      </div>
+      <div class="row meter-row">
+        <div class="meter" aria-hidden="true"><div id="level"></div></div>
+        <span id="activity" class="muted">Inactivo</span>
+        <label class="muted small">Pausa para cortar frase
+          <input id="silence" type="range" min="400" max="1200" step="50" value="650" />
+          <output id="silenceOut">0.65 s</output>
+        </label>
+      </div>
+    </section>
+
+    <main class="layout">
+      <section class="transcript-wrap">
+        <ol id="transcript" class="transcript" aria-live="polite"></ol>
+        <p id="empty" class="empty">
+          1. Carga el modelo (la primera vez se descarga; luego queda en el navegador).<br />
+          2. Pulsa <b>Audio de la llamada</b>, elige la pestaña de la llamada y marca <b>Compartir audio de la pestaña</b>.<br />
+          Para practicar, usa el micrófono o un archivo de audio.
+        </p>
+        <button id="toBottom" class="to-bottom" hidden>↓ Ir a lo último</button>
+      </section>
+      <aside class="side">
+        <h2>Datos clave</h2>
+        <ul id="facts" class="facts"></ul>
+        <h2>Preguntas</h2>
+        <ul id="questions" class="facts"></ul>
+      </aside>
+    </main>
+
+    <footer class="foot muted small">
+      🔒 Todo se procesa en este computador. No se guarda nada: al cerrar la pestaña o pulsar "Borrar todo", desaparece.
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

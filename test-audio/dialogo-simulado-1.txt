@@ -1,0 +1,7 @@
+[EN] Good morning. What brings you in today?
+[ES] Buenos días, doctor. Desde hace tres días me duele mucho la boca del estómago y tengo náuseas.
+[EN] Okay. Are you taking any medications right now?
+[ES] Sí, tomo metformina de quinientos miligramos dos veces al día, y soy alérgica a la penicilina.
+[EN] Thank you. I am going to prescribe omeprazole, twenty milligrams, once a day before breakfast, for fourteen days.
+[ES] Está bien. ¿Y si el dolor no se me quita?
+[EN] If the pain gets worse, or you have a fever above one hundred and one degrees, please go to the emergency room.
