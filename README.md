@@ -9,7 +9,10 @@ computador. El audio y el texto no salen del PC y no se guardan: viven solo en l
 pestaña y desaparecen al cerrarla o con "Borrar todo". Lo único que el navegador
 guarda es el modelo descargado, para no bajarlo cada vez.
 
-## Cómo correrla
+**Usar en línea:** https://nicora2244.github.io/WriteThisAI/ (desde cualquier PC con Chrome o Edge).
+Se publica sola con cada cambio en `main` (GitHub Actions → GitHub Pages).
+
+## Cómo correrla en local
 
 ```bash
 npm install
