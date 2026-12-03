@@ -1,7 +1,7 @@
 import { AudioCapture, type SourceKind } from './audio/capture.ts';
 import { Segmenter } from './core/segmenter.ts';
 import { highlight, isQuestion, type Span } from './core/highlight.ts';
-import { isNumberFragment, joinNumberFragments } from './core/text.ts';
+import { isFiller, isNumberFragment, joinNumberFragments } from './core/text.ts';
 import { MODELS } from './asr/whisper.ts';
 import type { WorkerIn, WorkerOut } from './asr/worker.ts';
 
@@ -189,7 +189,8 @@ function onResult(r: Extract<WorkerOut, { type: 'result' }>) {
   }
   const latency = Math.round(performance.now() - p.emittedAt);
   const role = r.lang === 'en' ? 'EN · proveedor' : 'ES · paciente';
-  p.li.className = `utt ${r.lang}`;
+  const filler = isFiller(r.text);
+  p.li.className = `utt ${r.lang}${filler ? ' filler' : ''}${r.lowConfidence && !filler ? ' doubtful' : ''}`;
   const meta = p.li.querySelector('.meta')!;
   meta.innerHTML = '';
   const tag = Object.assign(document.createElement('span'), { className: 'tag', textContent: role });
@@ -203,8 +204,9 @@ function onResult(r: Extract<WorkerOut, { type: 'result' }>) {
     meta.append(Object.assign(document.createElement('span'), { className: 'flag', textContent, title }));
   if (r.langFixed) flag('↺ idioma', 'Whisper dudó del idioma; se corrigió según las palabras escritas');
   else if (r.langConfidence < 0.7) flag('⚠ idioma dudoso', `Confianza del idioma: ${Math.round(r.langConfidence * 100)} %`);
+  if (r.lowConfidence && !filler) flag('⚠ texto dudoso', 'El modelo no está seguro de estas palabras: verifica antes de usarlas');
   if (r.looped) flag('🔁 repetición recortada', 'El modelo repitió una frase varias veces; se dejó una sola vez');
-  const q = isQuestion(r.text);
+  const q = !filler && isQuestion(r.text);
   if (q) meta.append(Object.assign(document.createElement('span'), { textContent: '❓ pregunta' }));
   meta.append(copyButtons());
 
@@ -213,7 +215,7 @@ function onResult(r: Extract<WorkerOut, { type: 'result' }>) {
   const spans = highlight(r.text);
   renderSpans(p.li.querySelector('.text') as HTMLElement, spans);
 
-  const facts = factSpans(spans);
+  const facts = filler ? [] : factSpans(spans);
   const factLi = facts.length ? addSideItem(ui.facts, p.clock, r.lang, facts) : null;
   lastCard = { id: r.id, lineId: r.id, li: p.li, text: r.text, lang: r.lang, endMs: p.endMs, isNum, factLi };
   if (q) addSideItem(ui.questions, p.clock, r.lang, [{ text: r.text, kind: 'text' }]);
@@ -428,7 +430,9 @@ function copyButtons(): HTMLElement {
 }
 
 const cardText = (li: Element) => (li.querySelector('.text') as HTMLElement | null)?.innerText.trim() ?? '';
-const cardLang = (li: Element) => (li.classList.contains('en') ? 'en' : li.classList.contains('es') ? 'es' : null);
+// Fillers ("Um…") don't break a turn: they belong to whoever is talking around them.
+const cardLang = (li: Element): string | null =>
+  li.classList.contains('en') ? 'en' : li.classList.contains('es') ? 'es' : null;
 
 /** The phrases around `li` spoken in a row by the same person (same language). */
 function turnText(li: Element): string {
@@ -439,7 +443,7 @@ function turnText(li: Element): string {
   }
   const parts: string[] = [];
   for (let el: Element | null = first; el && cardLang(el) === lang; el = el.nextElementSibling) {
-    parts.push(cardText(el));
+    if (!el.classList.contains('filler')) parts.push(cardText(el));
   }
   return parts.join(' ');
 }

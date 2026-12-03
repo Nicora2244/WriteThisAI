@@ -83,3 +83,22 @@ Fecha: 2026-12-02 · Fuente: llamada de práctica en Google Meet (~38 min de aud
 | # | Nota | Estado |
 |---|---|---|
 | 1 | Botón de copiar por frase o por sección, para pasar líneas a DeepL rápido | ✅ 2026-12-03: 📋 por frase, 📋 turno (frases seguidas de la misma persona), clic en "Datos clave"/"Preguntas" copia el dato |
+
+## 6. 3.ª prueba real — sesión de práctica larga en la web publicada (2026-12-03, ~1040 frases, ~2 h)
+
+| Problema observado | Ejemplos | Corrección (2026-12-03) |
+|---|---|---|
+| "you" suelto inventado sobre silencio/ruido | 7 veces; también "Music" | Filtro de alucinaciones: se descartan |
+| Frases que son solo muletillas | 18: "Um", "Ehh…", "Hmm.", "And…" | Se muestran atenuadas, sin entrar en datos clave/preguntas ni en "📋 turno" |
+| Español corto transcrito como inglés sin sentido | "Nodog, not a roe" (= No doctor, para nada), "Press me", "See you doctor" | Confianza por palabra (log-prob medio) + si una frase < 4 s es dudosa, se decodifica también en el otro idioma y se queda la versión con confianza claramente mayor (+0,2) |
+| Palabras dudosas presentadas como seguras | términos médicos mal oídos | "⚠ texto dudoso" + subrayado punteado cuando el log-prob medio < −1 |
+
+Verificación silenciosa (`scripts/check-lang-confidence.ts`, modelo small): en 6/6 frases cortas el idioma correcto
+tiene más confianza (−0,10 a −0,41) que el incorrecto (−0,33 a −1,75). Ojo: en el idioma incorrecto Whisper a veces
+**traduce** ("Thank you" → "¡Gracias!"), por eso se exige margen antes de cambiar.
+
+Pendiente de esta sesión:
+- **Términos médicos mal oídos:** "chess pain" (chest), "very close veins" (varicose), "en el gésicos" (analgésicos),
+  "This cuff/curve began suddenly" (cough), "shake your vitals" (check). → Probar un glosario médico como contexto,
+  por idioma, solo después de detectar el idioma.
+- **Varias voces en una tarjeta** (instructor + alumno sin pausa): requiere separar hablantes; fuera de alcance por ahora.

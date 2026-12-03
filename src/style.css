@@ -104,6 +104,9 @@ mark { border-radius: 4px; padding: 0 2px; }
 mark.data { background: var(--data-bg); color: var(--data-text); font-weight: 600; }
 mark.alert { background: var(--alert-bg); color: var(--alert-text); font-weight: 700; }
 .flag { color: var(--data-text); }
+.utt.filler { opacity: .45; font-size: .8em; padding: 2px 12px; }
+.utt.filler .meta { display: none; }
+.utt.doubtful .text { text-decoration: underline dotted var(--data-text); text-underline-offset: 4px; }
 
 /* Copy buttons: subtle until you point at the phrase */
 .copy-actions { margin-left: auto; display: flex; gap: 4px; opacity: .45; transition: opacity .15s; }

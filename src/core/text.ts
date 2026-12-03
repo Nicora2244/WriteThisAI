@@ -48,3 +48,12 @@ export function joinNumberFragments(a: string, b: string): string {
   const right = b.trim();
   return /[-–/]$/.test(left) ? left + right : `${left} ${right}`;
 }
+
+/**
+ * Phrases that are only hesitation sounds ("Um…", "Eh…", "Hmm.", "And…").
+ * Shown dimmed so they don't compete with real content. "Mm-hmm"/"Uh-huh"
+ * (assent) count too: they're dimmed, not removed.
+ */
+export function isFiller(text: string): boolean {
+  return /^\s*((u+m+|u+h+|e+h+|e+m+|h+m+|m+|a+h+|o+h+|mm-?hmm|uh-?huh|and|so|e|y|este|pues|like)[\s.,…!?-]*)+$/i.test(text);
+}

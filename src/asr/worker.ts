@@ -25,8 +25,11 @@ export type WorkerOut =
       dropped: boolean;
       /** Whisper got stuck repeating itself; the repeats were removed. */
       looped: boolean;
-      /** The language label was corrected from the text (Whisper was unsure). */
+      /** The language was corrected (re-decoded in the other language, or from the text). */
       langFixed: boolean;
+      avgLogprob: number;
+      /** The model was unsure of the words themselves (mean log-prob < -1). */
+      lowConfidence: boolean;
     }
   | { type: 'bench'; ms: number[]; text: string }
   | { type: 'error'; id?: number; message: string };
@@ -72,12 +75,38 @@ async function handle(msg: WorkerIn) {
       post({ type: 'ready', device, loadMs: Math.round(performance.now() - t0) });
     } else if (msg.type === 'transcribe') {
       if (!asr) throw new Error('Modelo no cargado');
-      const r = await asr.transcribe(msg.audio, msg.continues && last ? last : undefined);
+      const continuation = msg.continues && last ? last : undefined;
+      let r = await asr.transcribe(msg.audio, { continuation });
+      // Short phrases are where the language guess fails: a Spanish "No doctor,
+      // para nada" came out as English gibberish ("Nodog, not a roe"). When a
+      // short phrase looks doubtful, decode it again in the other language and
+      // keep whichever version the model is clearly more confident about.
+      let langSwapped = false;
+      const seconds = msg.audio.length / 16000;
+      if (!continuation && seconds < 4 && (r.langConfidence < 0.9 || r.avgLogprob < -0.6)) {
+        const alt = await asr.transcribe(msg.audio, { forceLang: r.lang === 'en' ? 'es' : 'en' });
+        if (alt.text && alt.avgLogprob > r.avgLogprob + 0.2) {
+          r = { ...alt, langConfidence: 1 - r.langConfidence, ms: r.ms + alt.ms };
+          langSwapped = true;
+        } else {
+          r = { ...r, ms: r.ms + alt.ms };
+        }
+      }
       const { text, looped } = collapseRepeats(r.text);
-      const lang = msg.continues && last ? last.lang : reconcileLang(r.lang, r.langConfidence, text);
+      const lang = continuation ? continuation.lang : reconcileLang(r.lang, langSwapped ? 1 : r.langConfidence, text);
       const dropped = !text || isHallucination(text);
       last = dropped ? null : { text, lang };
-      post({ type: 'result', id: msg.id, ...r, text, lang, dropped, looped, langFixed: lang !== r.lang });
+      post({
+        type: 'result',
+        id: msg.id,
+        ...r,
+        text,
+        lang,
+        dropped,
+        looped,
+        langFixed: langSwapped || lang !== r.lang,
+        lowConfidence: r.avgLogprob < -1,
+      });
     } else if (msg.type === 'bench') {
       if (!asr) throw new Error('Modelo no cargado');
       const ms: number[] = [];

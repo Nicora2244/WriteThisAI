@@ -3,7 +3,16 @@ import { highlight, isQuestion } from './highlight.ts';
 import { Segmenter, SAMPLE_RATE, type Segment } from './segmenter.ts';
 import { isHallucination } from '../asr/whisper.ts';
 import { reconcileLang } from './lang.ts';
-import { collapseRepeats, isNumberFragment, joinNumberFragments } from './text.ts';
+import { collapseRepeats, isFiller, isNumberFragment, joinNumberFragments } from './text.ts';
+
+describe('isFiller', () => {
+  it('detects hesitation-only phrases from real sessions', () => {
+    for (const t of ['um', 'Um...', 'Ehh...', 'Hmm.', 'And...', 'So.', 'uh', 'Mm-hmm.', 'Eh...', 'And.']) expect(isFiller(t)).toBe(true);
+  });
+  it('keeps real content', () => {
+    for (const t of ['Okay.', 'Yes.', 'No.', 'And... poco.', 'So, use a protocol.', 'Thank you.']) expect(isFiller(t)).toBe(false);
+  });
+});
 
 describe('collapseRepeats', () => {
   it('collapses a repetition loop (real case)', () => {
@@ -82,6 +91,10 @@ describe('isHallucination', () => {
     expect(isHallucination('Thanks for watching!')).toBe(true);
     expect(isHallucination('Thank you.')).toBe(false);
     expect(isHallucination('Gracias.')).toBe(false);
+    expect(isHallucination('you')).toBe(true);
+    expect(isHallucination('Music')).toBe(true);
+    expect(isHallucination('[Música]')).toBe(true);
+    expect(isHallucination('Are you there?')).toBe(false);
   });
 });
 

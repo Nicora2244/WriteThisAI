@@ -16,5 +16,5 @@ const first = await asr.transcribe(pcm.slice(at(29.1), at(32.6)));
 console.log('1st half            :', first.lang, first.text);
 const plain = await asr.transcribe(pcm.slice(at(32.6), at(36.7)));
 console.log('2nd half, no context:', plain.lang, plain.text);
-const ctx = await asr.transcribe(pcm.slice(at(32.6), at(36.7)), { text: first.text, lang: first.lang });
+const ctx = await asr.transcribe(pcm.slice(at(32.6), at(36.7)), { continuation: { text: first.text, lang: first.lang } });
 console.log('2nd half, context   :', ctx.lang, ctx.text);

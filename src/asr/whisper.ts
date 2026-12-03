@@ -49,7 +49,21 @@ export interface TranscribeResult {
   lang: Lang;
   /** Probability of the chosen language among {en, es}. */
   langConfidence: number;
+  /** Mean log-probability of the text tokens (-Infinity if no text). < -1 ≈ unreliable. */
+  avgLogprob: number;
   ms: number;
+}
+
+export interface TranscribeOptions {
+  /**
+   * The previous segment was force-cut mid-sentence: its text is given to
+   * Whisper as context (so the sentence continues coherently) and its
+   * language is kept. Only for same-speaker continuations: a prompt in the
+   * other language would bias detection on a normal turn change.
+   */
+  continuation?: { text: string; lang: Lang };
+  /** Transcribe as this language instead of detecting it. */
+  forceLang?: Lang;
 }
 
 /** Restricts the language token to en/es, then forces transcribe + notimestamps. */
@@ -100,10 +114,45 @@ class LangRestrictProcessor extends LogitsProcessor {
       } else if (step === 3) {
         this.forceOnly(data, [this.noTimestampsId]);
         data[this.noTimestampsId] = 0;
+      } else if (i === 0) {
+        // Text tokens. The token picked at the previous step is now the last
+        // input id: add its log-probability, then remember this step's.
+        if (this.prevLogp && step > 4) {
+          this.sumLogp += this.prevLogp[Number(input_ids[0].at(-1))];
+          this.nTok++;
+        }
+        this.prevLogp = logSoftmax(data);
       }
     }
     return logits;
   }
+
+  /** Log-probabilities of the previous step (for scoring the chosen text tokens). */
+  private prevLogp: Float32Array | null = null;
+  private sumLogp = 0;
+  private nTok = 0;
+
+  resetScore() {
+    this.prevLogp = null;
+    this.sumLogp = 0;
+    this.nTok = 0;
+  }
+
+  /** Mean log-probability of the text tokens; Whisper treats < -1 as unreliable. */
+  get avgLogprob(): number {
+    return this.nTok ? this.sumLogp / this.nTok : -Infinity;
+  }
+}
+
+function logSoftmax(x: Float32Array): Float32Array {
+  let max = -Infinity;
+  for (let i = 0; i < x.length; i++) if (x[i] > max) max = x[i];
+  let sum = 0;
+  for (let i = 0; i < x.length; i++) sum += Math.exp(x[i] - max);
+  const logZ = max + Math.log(sum);
+  const out = new Float32Array(x.length);
+  for (let i = 0; i < x.length; i++) out[i] = x[i] - logZ;
+  return out;
 }
 
 // Whisper's classic hallucinations on silence/noise (mostly from subtitle data).
@@ -113,6 +162,10 @@ const HALLUCINATIONS = [
   /subt[ií]tulos (realizados|por)/i,
   /amara\.org/i,
   /gracias por ver/i,
+  // A lone "you" and "Music" are what Whisper writes over near-silence or
+  // background noise (7× "you" in one real session).
+  /^\s*you\.?\s*$/i,
+  /^\s*[[(]?\s*(music|música|musica|applause|aplausos)\s*[\])]?\.?\s*$/i,
   /thanks? (you )?for watching/i,
   /suscr[ií]bete/i,
   /^\s*[.…♪\-\s]*$/,
@@ -162,30 +215,24 @@ export class WhisperTranscriber {
     await this.transcribe(new Float32Array(16000));
   }
 
-  /**
-   * @param audio 16 kHz mono PCM, at most 30 s.
-   * @param continuation When the previous segment was force-cut mid-sentence,
-   *   its text and language: the text is given to Whisper as context (so the
-   *   sentence continues coherently) and the language is kept. Only used for
-   *   same-speaker continuations, because a prompt in the other language would
-   *   bias the language detection on a normal turn change.
-   */
-  async transcribe(audio: Float32Array, continuation?: { text: string; lang: Lang }): Promise<TranscribeResult> {
+  /** @param audio 16 kHz mono PCM, at most 30 s. */
+  async transcribe(audio: Float32Array, opts: TranscribeOptions = {}): Promise<TranscribeResult> {
     const t0 = performance.now();
     const { input_features } = await this.processor(audio);
     const procs = new LogitsProcessorList();
     procs.push(this.langProc);
 
+    const { continuation } = opts;
     const prefix: number[] = [];
     if (continuation?.text) {
       const prev = this.tokenizer.convert_tokens_to_ids('<|startofprev|>');
       const toks: number[] = this.tokenizer.encode(' ' + continuation.text.trim(), { add_special_tokens: false });
       prefix.push(prev, ...toks.slice(-64));
     }
+    const forced = opts.forceLang ?? continuation?.lang;
     this.langProc.promptLen = prefix.length;
-    this.langProc.forcedLang = continuation
-      ? [...this.langById].find(([, l]) => l === continuation.lang)![0]
-      : null;
+    this.langProc.forcedLang = forced ? [...this.langById].find(([, l]) => l === forced)![0] : null;
+    this.langProc.resetScore();
 
     const out = (await this.model.generate({
       inputs: input_features,
@@ -206,6 +253,7 @@ export class WhisperTranscriber {
       text,
       lang,
       langConfidence: this.langProc.langProbs.get(langId) ?? 0,
+      avgLogprob: this.langProc.avgLogprob,
       ms: Math.round(performance.now() - t0),
     };
   }
