@@ -105,6 +105,16 @@ mark.data { background: var(--data-bg); color: var(--data-text); font-weight: 60
 mark.alert { background: var(--alert-bg); color: var(--alert-text); font-weight: 700; }
 .flag { color: var(--data-text); }
 
+/* Copy buttons: subtle until you point at the phrase */
+.copy-actions { margin-left: auto; display: flex; gap: 4px; opacity: .45; transition: opacity .15s; }
+.utt:hover .copy-actions, .copy-actions:focus-within { opacity: 1; }
+.copy-btn { font-size: 12px; padding: 1px 7px; border-radius: 6px; line-height: 1.5; }
+.copy-btn.copied { opacity: 1; color: var(--es); border-color: var(--es); }
+.facts li { cursor: pointer; border-radius: 4px; }
+.facts li:hover { background: var(--bg); }
+.facts li.copied { background: var(--es-bg); }
+@media (hover: none) { .copy-actions { opacity: 1; } }
+
 .to-bottom { position: absolute; right: 20px; bottom: 12px; background: var(--primary); color: #fff; border: 0; }
 
 .side { border-left: 1px solid var(--border); background: var(--panel); padding: 4px 16px 16px; overflow-y: auto; }

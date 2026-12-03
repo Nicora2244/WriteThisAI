@@ -141,10 +141,12 @@ function addPending(c: string, startMs: number, endMs: number): number {
 
 function addSideItem(list: HTMLUListElement, time: string, lang: string, spans: Span[]): HTMLLIElement {
   const li = document.createElement('li');
+  li.title = 'Clic para copiar';
   const t = document.createElement('span');
   t.className = 't';
   t.textContent = `${time} ${lang.toUpperCase()}`;
   const body = document.createElement('span');
+  body.className = 'body';
   renderSpans(body, spans);
   li.append(t, body);
   list.append(li);
@@ -204,6 +206,7 @@ function onResult(r: Extract<WorkerOut, { type: 'result' }>) {
   if (r.looped) flag('🔁 repetición recortada', 'El modelo repitió una frase varias veces; se dejó una sola vez');
   const q = isQuestion(r.text);
   if (q) meta.append(Object.assign(document.createElement('span'), { textContent: '❓ pregunta' }));
+  meta.append(copyButtons());
 
   lines.push({ id: r.id, time: p.clock, lang: r.lang.toUpperCase(), text: r.text });
   lines.sort((a, b) => a.id - b.id);
@@ -401,3 +404,85 @@ ui.copy.onclick = async () => {
   }
   setTimeout(() => (ui.copy.textContent = '📋 Copiar texto'), 1500);
 };
+
+// ---------- Copy a phrase, a turn, or a side-panel item ----------
+// Meant for pasting into DeepL: one click, plain text, nothing else.
+
+function copyButtons(): HTMLElement {
+  const wrap = document.createElement('span');
+  wrap.className = 'copy-actions';
+  const line = Object.assign(document.createElement('button'), {
+    className: 'copy-btn',
+    textContent: '📋',
+    title: 'Copiar esta frase',
+  });
+  line.dataset.copy = 'line';
+  const turn = Object.assign(document.createElement('button'), {
+    className: 'copy-btn',
+    textContent: '📋 turno',
+    title: 'Copiar todo el turno: las frases seguidas de la misma persona',
+  });
+  turn.dataset.copy = 'turn';
+  wrap.append(line, turn);
+  return wrap;
+}
+
+const cardText = (li: Element) => (li.querySelector('.text') as HTMLElement | null)?.innerText.trim() ?? '';
+const cardLang = (li: Element) => (li.classList.contains('en') ? 'en' : li.classList.contains('es') ? 'es' : null);
+
+/** The phrases around `li` spoken in a row by the same person (same language). */
+function turnText(li: Element): string {
+  const lang = cardLang(li);
+  let first: Element = li;
+  while (first.previousElementSibling && cardLang(first.previousElementSibling) === lang) {
+    first = first.previousElementSibling;
+  }
+  const parts: string[] = [];
+  for (let el: Element | null = first; el && cardLang(el) === lang; el = el.nextElementSibling) {
+    parts.push(cardText(el));
+  }
+  return parts.join(' ');
+}
+
+async function copyText(text: string): Promise<boolean> {
+  if (!text) return false;
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Fallback for browsers that block the async clipboard API.
+    const ta = Object.assign(document.createElement('textarea'), { value: text });
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  }
+}
+
+function flashCopied(el: HTMLElement, label?: string) {
+  const prev = el.textContent;
+  el.classList.add('copied');
+  if (label !== undefined) el.textContent = label;
+  setTimeout(() => {
+    el.classList.remove('copied');
+    if (label !== undefined) el.textContent = prev;
+  }, 1200);
+}
+
+ui.transcript.addEventListener('click', async (e) => {
+  const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-copy]');
+  const li = btn?.closest('li.utt');
+  if (!btn || !li) return;
+  const text = btn.dataset.copy === 'turn' ? turnText(li) : cardText(li);
+  if (await copyText(text)) flashCopied(btn, '✓ copiado');
+});
+
+for (const list of [ui.facts, ui.questions]) {
+  list.addEventListener('click', async (e) => {
+    const li = (e.target as Element).closest('li');
+    const body = li?.querySelector<HTMLElement>('.body');
+    if (li && body && (await copyText(body.innerText.trim()))) flashCopied(li);
+  });
+}

@@ -77,3 +77,9 @@ Fecha: 2026-12-02 · Fuente: llamada de práctica en Google Meet (~38 min de aud
 - Pruebas unitarias del segmentador y del detector de idioma por texto.
 - Prueba silenciosa por consola: `node scripts/transcribe-file.ts test-audio/dialogo-simulado-1.wav small`.
 - Prueba real: el usuario repite una llamada de práctica y se comparan las mismas métricas de la tabla 1.
+
+## 5. Notas del usuario (uso en llamadas)
+
+| # | Nota | Estado |
+|---|---|---|
+| 1 | Botón de copiar por frase o por sección, para pasar líneas a DeepL rápido | ✅ 2026-12-03: 📋 por frase, 📋 turno (frases seguidas de la misma persona), clic en "Datos clave"/"Preguntas" copia el dato |
