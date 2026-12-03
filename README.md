@@ -1,4 +1,4 @@
-# Transcriptor de llamada (EN/ES)
+# WriteThisAI — transcriptor de llamadas (EN/ES)
 
 Página web que transcribe en vivo el audio de una pestaña de Chrome (la llamada),
 del micrófono o de un archivo de práctica. Detecta automáticamente inglés o español
