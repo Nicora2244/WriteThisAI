@@ -29,6 +29,11 @@ Usa **4173** en las llamadas: no se recarga mientras se programa en 5173.
    marcado, el archivo se transcribe sin reproducirse por los parlantes).
 4. **📋 Copiar texto** copia la transcripción al portapapeles; **🗑 Borrar todo** la elimina.
 
+## Traducción con DeepL (opcional)
+
+Botón **🌐** por frase o por turno, a través de un intermediario privado (Cloudflare Worker) que
+guarda tu clave de DeepL. Solo se envía la frase que traduzcas. Configuración: [`docs/DEEPL.md`](docs/DEEPL.md).
+
 ## Desarrollo
 
 ```bash

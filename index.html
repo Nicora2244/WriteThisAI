@@ -11,9 +11,32 @@
       <h1>WriteThisAI</h1>
       <span id="status" class="pill">Modelo sin cargar</span>
       <span class="spacer"></span>
+      <button id="deeplBtn" class="icon" title="Configurar la traducción con DeepL">🌐 DeepL</button>
       <button id="fontDown" class="icon" title="Letra más pequeña">A−</button>
       <button id="fontUp" class="icon" title="Letra más grande">A+</button>
     </header>
+
+    <section id="deeplPanel" class="deepl-panel" hidden>
+      <h2>Traducción con DeepL</h2>
+      <p class="muted small">
+        Solo se envía a DeepL la frase en la que pulses 🌐, a través de tu propio intermediario privado.
+        Pasos para crearlo: <code>docs/DEEPL.md</code>.
+      </p>
+      <div class="row">
+        <label class="grow">Dirección del intermediario
+          <input id="deeplUrl" type="url" placeholder="https://writethisai-deepl.TU-CUENTA.workers.dev" autocomplete="off" />
+        </label>
+        <label class="grow">Clave de acceso
+          <input id="deeplToken" type="password" autocomplete="off" />
+        </label>
+      </div>
+      <div class="row">
+        <button id="deeplSave" class="primary">Guardar y probar</button>
+        <label class="small muted"><input id="deeplRemember" type="checkbox" /> Recordar la clave en este navegador</label>
+        <button id="deeplClose">Cerrar</button>
+        <span id="deeplMsg" class="small muted"></span>
+      </div>
+    </section>
 
     <section class="controls">
       <div class="row">
@@ -59,7 +82,7 @@
       </aside>
     </main>
 
-    <footer class="foot muted small">
+    <footer id="foot" class="foot muted small">
       🔒 Todo se procesa en este computador. No se guarda nada: al cerrar la pestaña o pulsar "Borrar todo", desaparece.
     </footer>
     <script type="module" src="/src/main.ts"></script>

@@ -2,6 +2,18 @@ import { AudioCapture, type SourceKind } from './audio/capture.ts';
 import { Segmenter } from './core/segmenter.ts';
 import { highlight, isQuestion, type Span } from './core/highlight.ts';
 import { isFiller, isNumberFragment, joinNumberFragments } from './core/text.ts';
+import {
+  clearTranslationCache,
+  isConfigured,
+  loadSettings,
+  normalizeUrl,
+  saveSettings,
+  targetFor,
+  translate,
+  usage,
+  type Lang,
+  type Settings,
+} from './translate/client.ts';
 import { MODELS } from './asr/whisper.ts';
 import type { WorkerIn, WorkerOut } from './asr/worker.ts';
 
@@ -425,7 +437,19 @@ function copyButtons(): HTMLElement {
     title: 'Copiar todo el turno: las frases seguidas de la misma persona',
   });
   turn.dataset.copy = 'turn';
-  wrap.append(line, turn);
+  const tr = Object.assign(document.createElement('button'), {
+    className: 'copy-btn',
+    textContent: '🌐',
+    title: 'Traducir esta frase con DeepL',
+  });
+  tr.dataset.tr = 'line';
+  const trTurn = Object.assign(document.createElement('button'), {
+    className: 'copy-btn',
+    textContent: '🌐 turno',
+    title: 'Traducir todo el turno con DeepL',
+  });
+  trTurn.dataset.tr = 'turn';
+  wrap.append(line, turn, tr, trTurn);
   return wrap;
 }
 
@@ -476,10 +500,21 @@ function flashCopied(el: HTMLElement, label?: string) {
 }
 
 ui.transcript.addEventListener('click', async (e) => {
+  const trBtn = (e.target as Element).closest<HTMLButtonElement>('button[data-tr]');
+  if (trBtn) {
+    const card = trBtn.closest('li.utt');
+    if (card) void translateCard(card as HTMLElement, trBtn.dataset.tr === 'turn');
+    return;
+  }
   const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-copy]');
   const li = btn?.closest('li.utt');
   if (!btn || !li) return;
-  const text = btn.dataset.copy === 'turn' ? turnText(li) : cardText(li);
+  const text =
+    btn.dataset.copy === 'turn'
+      ? turnText(li)
+      : btn.dataset.copy === 'tr'
+        ? (btn.closest('.tr')?.querySelector<HTMLElement>('.tr-text')?.innerText.trim() ?? '')
+        : cardText(li);
   if (await copyText(text)) flashCopied(btn, '✓ copiado');
 });
 
@@ -489,4 +524,92 @@ for (const list of [ui.facts, ui.questions]) {
     const body = li?.querySelector<HTMLElement>('.body');
     if (li && body && (await copyText(body.innerText.trim()))) flashCopied(li);
   });
+}
+
+// ---------- DeepL (optional) ----------
+// Only the phrase (or turn) whose 🌐 you press is sent, via your private intermediary.
+
+const dl = {
+  btn: $('deeplBtn'),
+  panel: $('deeplPanel'),
+  url: $<HTMLInputElement>('deeplUrl'),
+  token: $<HTMLInputElement>('deeplToken'),
+  remember: $<HTMLInputElement>('deeplRemember'),
+  save: $<HTMLButtonElement>('deeplSave'),
+  close: $<HTMLButtonElement>('deeplClose'),
+  msg: $('deeplMsg'),
+  foot: $('foot'),
+};
+const FOOT_LOCAL = '🔒 Todo se procesa en este computador. No se guarda nada: al cerrar la pestaña o pulsar "Borrar todo", desaparece.';
+const FOOT_DEEPL =
+  '🔒 La transcripción se hace en este computador y no se guarda. Solo las frases en las que pulses 🌐 se envían a DeepL.';
+
+let deepl: Settings = loadSettings();
+const refreshDeepl = () => {
+  dl.btn.textContent = isConfigured(deepl) ? '🌐 DeepL ✓' : '🌐 DeepL';
+  dl.foot.textContent = isConfigured(deepl) ? FOOT_DEEPL : FOOT_LOCAL;
+};
+refreshDeepl();
+
+const openPanel = () => {
+  dl.url.value = deepl.url;
+  dl.token.value = deepl.token;
+  dl.remember.checked = deepl.remember;
+  dl.panel.hidden = false;
+  (deepl.url ? dl.token : dl.url).focus();
+};
+dl.btn.onclick = () => (dl.panel.hidden ? openPanel() : (dl.panel.hidden = true));
+dl.close.onclick = () => (dl.panel.hidden = true);
+
+dl.save.onclick = async () => {
+  const url = normalizeUrl(dl.url.value);
+  if (!url) {
+    dl.msg.textContent = 'La dirección debe empezar con https://';
+    return;
+  }
+  deepl = { url, token: dl.token.value.trim(), remember: dl.remember.checked };
+  saveSettings(deepl);
+  clearTranslationCache();
+  dl.msg.textContent = 'Probando…';
+  try {
+    const u = await usage(deepl);
+    dl.msg.textContent = `✓ Conectado · usados ${u.used.toLocaleString('es')} de ${u.limit.toLocaleString('es')} caracteres este mes`;
+  } catch (err) {
+    dl.msg.textContent = `✗ ${err instanceof Error ? err.message : String(err)}`;
+  }
+  refreshDeepl();
+};
+
+async function translateCard(li: HTMLElement, wholeTurn: boolean) {
+  if (!isConfigured(deepl)) {
+    openPanel();
+    return;
+  }
+  const lang = cardLang(li) as Lang | null;
+  const text = wholeTurn ? turnText(li) : cardText(li);
+  if (!lang || !text) return;
+
+  let out = li.querySelector<HTMLElement>('.tr');
+  if (!out) {
+    out = document.createElement('div');
+    li.append(out);
+  }
+  out.className = 'tr loading';
+  out.textContent = 'Traduciendo…';
+  try {
+    const translated = await translate(deepl, text, targetFor(lang));
+    out.className = 'tr';
+    const body = Object.assign(document.createElement('span'), { className: 'tr-text', textContent: translated });
+    const copy = Object.assign(document.createElement('button'), {
+      className: 'copy-btn',
+      textContent: '📋',
+      title: 'Copiar la traducción',
+    });
+    copy.dataset.copy = 'tr';
+    out.replaceChildren(body, copy);
+  } catch (err) {
+    out.className = 'tr error';
+    out.textContent = err instanceof Error ? err.message : String(err);
+  }
+  scrollIfNeeded();
 }

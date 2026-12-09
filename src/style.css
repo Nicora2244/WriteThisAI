@@ -132,3 +132,21 @@ mark.alert { background: var(--alert-bg); color: var(--alert-text); font-weight:
   .layout { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
   .side { border-left: 0; border-top: 1px solid var(--border); max-height: 30vh; }
 }
+
+/* DeepL */
+.deepl-panel { padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+.deepl-panel h2 { margin: 0; }
+.deepl-panel label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); }
+.deepl-panel label.small { flex-direction: row; align-items: center; gap: 6px; }
+.deepl-panel .grow { flex: 1; min-width: 220px; }
+.deepl-panel input[type='url'], .deepl-panel input[type='password'] {
+  font: inherit; font-size: 14px; padding: 6px 10px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+}
+.deepl-panel code { background: var(--bg); padding: 0 4px; border-radius: 4px; }
+.tr { margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: var(--bg); border-left: 3px solid var(--muted); display: flex; gap: 8px; align-items: flex-start; }
+.tr .tr-text { flex: 1; overflow-wrap: anywhere; }
+.tr.loading { opacity: .6; font-style: italic; }
+.tr.error { border-color: var(--danger); color: var(--danger); font-size: .85em; }
+.utt.en .tr { border-color: var(--es); }
+.utt.es .tr { border-color: var(--en); }
