@@ -60,6 +60,8 @@ function setSourcesEnabled(on: boolean) {
   ui.srcFileLabel.setAttribute('aria-disabled', String(!on));
 }
 
+$('modelToggle').onclick = () => ($('modelRow').hidden = !$('modelRow').hidden);
+
 ui.load.onclick = () => {
   ready = false;
   fileProgress.clear();
@@ -247,7 +249,8 @@ worker.onmessage = (e: MessageEvent<WorkerOut>) => {
     ready = true;
     ui.progress.hidden = true;
     ui.load.disabled = ui.model.disabled = false;
-    ui.load.textContent = 'Cambiar modelo';
+    ui.load.textContent = 'Cargar este modelo';
+    $('modelRow').hidden = true; // out of the way once loaded; ⚙ Modelo brings it back
     setSourcesEnabled(!capture.active);
     const gpu = m.device === 'webgpu';
     setStatus(
@@ -264,6 +267,7 @@ worker.onmessage = (e: MessageEvent<WorkerOut>) => {
     } else {
       ui.progress.hidden = true;
       ui.load.disabled = ui.model.disabled = false;
+      $('modelRow').hidden = false;
     }
     setStatus(`Error: ${m.message}`, 'warn');
     console.error(m.message);
@@ -560,6 +564,14 @@ const openPanel = () => {
 };
 dl.btn.onclick = () => (dl.panel.hidden ? openPanel() : (dl.panel.hidden = true));
 dl.close.onclick = () => (dl.panel.hidden = true);
+// Popover behaviour: Escape or a click elsewhere closes it.
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') dl.panel.hidden = true;
+});
+document.addEventListener('click', (e) => {
+  const t = e.target as Node;
+  if (!dl.panel.hidden && !dl.panel.contains(t) && !dl.btn.contains(t)) dl.panel.hidden = true;
+});
 
 dl.save.onclick = async () => {
   const url = normalizeUrl(dl.url.value);
@@ -574,6 +586,7 @@ dl.save.onclick = async () => {
   try {
     const u = await usage(deepl);
     dl.msg.textContent = `✓ Conectado · usados ${u.used.toLocaleString('es')} de ${u.limit.toLocaleString('es')} caracteres este mes`;
+    setTimeout(() => (dl.panel.hidden = true), 1800); // connected: get out of the way
   } catch (err) {
     dl.msg.textContent = `✗ ${err instanceof Error ? err.message : String(err)}`;
   }

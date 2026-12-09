@@ -46,16 +46,18 @@ body {
   display: flex;
   flex-direction: column;
 }
+/* An author `display` rule would otherwise beat the `hidden` attribute (it did: the DeepL panel stayed open). */
+[hidden] { display: none !important; }
 h1 { font-size: 17px; margin: 0; }
 h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 6px; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
 .spacer { flex: 1; }
 
-.bar, .controls { padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.bar, .controls { padding: 5px 12px; background: var(--panel); border-bottom: 1px solid var(--border); }
 .bar { display: flex; align-items: center; gap: 10px; }
-.controls { display: flex; flex-direction: column; gap: 8px; }
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.controls { display: flex; flex-direction: column; gap: 4px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
 .pill { font-size: 12px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
 .pill.ok { color: var(--es); border-color: var(--es); }
@@ -63,8 +65,8 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 
 button, .btn, select {
   font: inherit;
-  font-size: 14px;
-  padding: 6px 12px;
+  font-size: 13px;
+  padding: 3px 10px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--panel);
@@ -80,18 +82,18 @@ button.icon { padding: 4px 8px; }
 .progress { flex: 1; min-width: 120px; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
 .progress div { height: 100%; width: 0; background: var(--primary); transition: width .2s; }
 
-.meter-row { gap: 12px; }
-.meter { width: 140px; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+.meter-row { gap: 10px; }
+.meter { width: 110px; height: 6px; background: var(--border); border-radius: 4px; overflow: hidden; }
 .meter div { height: 100%; width: 0; background: var(--muted); transition: width 60ms linear; }
 .meter div.speaking { background: var(--es); }
 #silence { vertical-align: middle; width: 110px; }
 
-.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 280px; }
+.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr minmax(180px, 250px); }
 .transcript-wrap { position: relative; min-height: 0; overflow: hidden; display: flex; }
-.transcript { list-style: none; margin: 0; padding: 12px 16px 40px; overflow-y: auto; flex: 1; font-size: var(--font); }
+.transcript { list-style: none; margin: 0; padding: 8px 12px 36px; overflow-y: auto; flex: 1; font-size: var(--font); }
 .empty { position: absolute; inset: 24px 16px auto; color: var(--muted); font-size: 15px; line-height: 1.7; }
 
-.utt { padding: 8px 12px; margin-bottom: 8px; border-radius: 10px; border-left: 4px solid; background: var(--panel); }
+.utt { padding: 5px 10px; margin-bottom: 6px; border-radius: 10px; border-left: 4px solid; background: var(--panel); }
 .utt.en { border-color: var(--en); }
 .utt.es { border-color: var(--es); }
 .utt.pending { opacity: .55; font-style: italic; border-color: var(--border); }
@@ -120,32 +122,47 @@ mark.alert { background: var(--alert-bg); color: var(--alert-text); font-weight:
 
 .to-bottom { position: absolute; right: 20px; bottom: 12px; background: var(--primary); color: #fff; border: 0; }
 
-.side { border-left: 1px solid var(--border); background: var(--panel); padding: 4px 16px 16px; overflow-y: auto; }
+.side { border-left: 1px solid var(--border); background: var(--panel); padding: 0 12px 12px; overflow-y: auto; }
 .facts { list-style: none; margin: 0; padding: 0; font-size: 14px; }
 .facts li { padding: 4px 0; border-bottom: 1px dashed var(--border); }
 .facts li .t { color: var(--muted); font-size: 11px; margin-right: 6px; }
 .facts:empty::after { content: '—'; color: var(--muted); }
 
-.foot { padding: 6px 16px; border-top: 1px solid var(--border); background: var(--panel); }
+.foot { padding: 3px 12px; border-top: 1px solid var(--border); background: var(--panel); }
 
 @media (max-width: 760px) {
+  /* Narrow window: key facts and questions sit side by side in a short strip,
+     so the transcript keeps almost all the height. */
   .layout { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
-  .side { border-left: 0; border-top: 1px solid var(--border); max-height: 30vh; }
+  .side {
+    border-left: 0; border-top: 1px solid var(--border); max-height: 14vh; min-height: 54px;
+    display: grid; grid-auto-flow: column; grid-template-rows: auto 1fr; column-gap: 14px;
+    padding-bottom: 4px;
+  }
+  .side h2 { margin: 4px 0 2px; font-size: 11px; }
+  .side .facts { overflow-y: auto; min-height: 0; font-size: 13px; }
 }
 
 /* DeepL */
-.deepl-panel { padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
-.deepl-panel h2 { margin: 0; }
-.deepl-panel label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); }
+/* Floats over the page instead of pushing the transcript down */
+body { position: relative; }
+.deepl-panel {
+  position: absolute; z-index: 30; top: 40px; right: 10px;
+  width: min(540px, calc(100vw - 20px)); padding: 10px 12px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .4);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.deepl-panel label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
 .deepl-panel label.small { flex-direction: row; align-items: center; gap: 6px; }
-.deepl-panel .grow { flex: 1; min-width: 220px; }
+.deepl-panel .grow { flex: 1; min-width: 180px; }
 .deepl-panel input[type='url'], .deepl-panel input[type='password'] {
-  font: inherit; font-size: 14px; padding: 6px 10px; border-radius: 8px;
+  font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 8px;
   border: 1px solid var(--border); background: var(--bg); color: var(--text);
 }
 .deepl-panel code { background: var(--bg); padding: 0 4px; border-radius: 4px; }
-.tr { margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: var(--bg); border-left: 3px solid var(--muted); display: flex; gap: 8px; align-items: flex-start; }
-.tr .tr-text { flex: 1; overflow-wrap: anywhere; }
+.tr { margin-top: 4px; padding: 4px 10px; border-radius: 8px; background: var(--bg); border-left: 3px solid var(--muted); display: flex; gap: 8px; align-items: flex-start; }
+.tr .tr-text { flex: 1; overflow-wrap: anywhere; font-weight: 600; }
 .tr.loading { opacity: .6; font-style: italic; }
 .tr.error { border-color: var(--danger); color: var(--danger); font-size: .85em; }
 .utt.en .tr { border-color: var(--es); }

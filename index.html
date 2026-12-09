@@ -17,11 +17,6 @@
     </header>
 
     <section id="deeplPanel" class="deepl-panel" hidden>
-      <h2>Traducción con DeepL</h2>
-      <p class="muted small">
-        Solo se envía a DeepL la frase en la que pulses 🌐, a través de tu propio intermediario privado.
-        Pasos para crearlo: <code>docs/DEEPL.md</code>.
-      </p>
       <div class="row">
         <label class="grow">Dirección del intermediario
           <input id="deeplUrl" type="url" placeholder="https://writethisai-deepl.TU-CUENTA.workers.dev" autocomplete="off" />
@@ -32,35 +27,37 @@
       </div>
       <div class="row">
         <button id="deeplSave" class="primary">Guardar y probar</button>
-        <label class="small muted"><input id="deeplRemember" type="checkbox" /> Recordar la clave en este navegador</label>
+        <label class="small muted"><input id="deeplRemember" type="checkbox" /> Recordar la clave</label>
         <button id="deeplClose">Cerrar</button>
-        <span id="deeplMsg" class="small muted"></span>
       </div>
+      <div id="deeplMsg" class="small muted">Solo se envía a DeepL la frase en la que pulses 🌐. Guía: <code>docs/DEEPL.md</code></div>
     </section>
 
     <section class="controls">
-      <div class="row">
+      <div class="row" id="modelRow">
         <select id="model" aria-label="Modelo"></select>
         <button id="load">Cargar modelo</button>
         <div id="progress" class="progress" hidden><div></div></div>
       </div>
       <div class="row">
-        <button id="srcTab" class="primary" disabled>🎧 Audio de la llamada</button>
-        <button id="srcMic" disabled>🎤 Micrófono</button>
-        <label class="btn" id="srcFileLabel" aria-disabled="true">📁 Archivo de práctica<input id="srcFile" type="file" accept="audio/*,video/*" disabled hidden /></label>
-        <label class="small muted" title="Transcribe el archivo sin reproducirlo por los parlantes (más rápido)"><input id="silent" type="checkbox" checked /> 🔇 sin sonido</label>
-        <button id="stop" disabled>⏹ Detener</button>
+        <button id="srcTab" class="primary" disabled title="Capturar el audio de la pestaña de la llamada">🎧 Llamada</button>
+        <button id="srcMic" disabled title="Usar el micrófono">🎤 Mic</button>
+        <label class="btn" id="srcFileLabel" aria-disabled="true" title="Transcribir un archivo de audio de práctica">📁 Práctica<input id="srcFile" type="file" accept="audio/*,video/*" disabled hidden /></label>
+        <label class="small muted" title="Transcribe el archivo sin reproducirlo por los parlantes (más rápido)"><input id="silent" type="checkbox" checked /> 🔇</label>
+        <button id="stop" disabled title="Detener">⏹</button>
         <span class="spacer"></span>
-        <button id="copy" title="Copia toda la transcripción al portapapeles">📋 Copiar texto</button>
-        <button id="clear" class="danger">🗑 Borrar todo</button>
+        <button id="copy" title="Copia toda la transcripción al portapapeles">📋 Copiar todo</button>
+        <button id="clear" class="danger" title="Borra la transcripción de esta página">🗑 Borrar</button>
       </div>
       <div class="row meter-row">
         <div class="meter" aria-hidden="true"><div id="level"></div></div>
-        <span id="activity" class="muted">Inactivo</span>
-        <label class="muted small">Pausa para cortar frase
+        <span id="activity" class="muted small">Inactivo</span>
+        <span class="spacer"></span>
+        <label class="muted small" title="Silencio necesario para cerrar una frase">Pausa
           <input id="silence" type="range" min="400" max="1200" step="50" value="650" />
           <output id="silenceOut">0.65 s</output>
         </label>
+        <button id="modelToggle" class="icon" title="Cambiar de modelo">⚙ Modelo</button>
       </div>
     </section>
 

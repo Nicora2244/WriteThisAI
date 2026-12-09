@@ -84,6 +84,7 @@ Fecha: 2026-12-02 · Fuente: llamada de práctica en Google Meet (~38 min de aud
 |---|---|---|
 | 1 | Botón de copiar por frase o por sección, para pasar líneas a DeepL rápido | ✅ 2026-12-03: 📋 por frase, 📋 turno (frases seguidas de la misma persona), clic en "Datos clave"/"Preguntas" copia el dato |
 | 2 | Integrar DeepL | 🟡 2026-12-09: código listo (botón 🌐 por frase/turno + intermediario `worker/`), probado con DeepL simulado. **Falta** que el usuario cree las cuentas, despliegue el intermediario y verifique con una frase real (`docs/DEEPL.md`). Dato no confirmado en la documentación: si el español admite `formality` (se usa `prefer_more`, que no falla si no); y el destino inglés va como `EN-US`. |
+| 3 | Pantalla demasiado alta; no se ven rápido las traducciones | ✅ 2026-12-09: encabezado de ~270 px a ~110 px (botones con etiquetas cortas; el selector de modelo se oculta al cargar, ⚙ Modelo lo recupera); panel de DeepL flotante que se cierra solo; Datos clave/Preguntas en una franja baja en ventanas angostas; traducciones en negrita. Corregido un error: el panel de DeepL no respetaba `hidden` y quedaba siempre abierto |
 
 ## 6. 3.ª prueba real — sesión de práctica larga en la web publicada (2026-12-03, ~1040 frases, ~2 h)
 
