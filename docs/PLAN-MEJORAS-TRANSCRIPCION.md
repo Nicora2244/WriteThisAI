@@ -85,6 +85,12 @@ Fecha: 2026-12-02 · Fuente: llamada de práctica en Google Meet (~38 min de aud
 | 1 | Botón de copiar por frase o por sección, para pasar líneas a DeepL rápido | ✅ 2026-12-03: 📋 por frase, 📋 turno (frases seguidas de la misma persona), clic en "Datos clave"/"Preguntas" copia el dato |
 | 2 | Integrar DeepL | 🟡 2026-12-09: código listo (botón 🌐 por frase/turno + intermediario `worker/`), probado con DeepL simulado. **Falta** que el usuario cree las cuentas, despliegue el intermediario y verifique con una frase real (`docs/DEEPL.md`). Dato no confirmado en la documentación: si el español admite `formality` (se usa `prefer_more`, que no falla si no); y el destino inglés va como `EN-US`. |
 | 3 | Pantalla demasiado alta; no se ven rápido las traducciones | ✅ 2026-12-09: encabezado de ~270 px a ~110 px (botones con etiquetas cortas; el selector de modelo se oculta al cargar, ⚙ Modelo lo recupera); panel de DeepL flotante que se cierra solo; Datos clave/Preguntas en una franja baja en ventanas angostas; traducciones en negrita. Corregido un error: el panel de DeepL no respetaba `hidden` y quedaba siempre abierto |
+| 4 | Juntar los segmentos seguidos del proveedor en una sola frase coherente | ⏳ Pendiente. Diseño en la sección 7 |
+| 5 | Tartamudeos y arranques falsos: a veces registra 1–2 palabras y luego repite la frase completa; unificar | ⏳ Pendiente. Diseño en la sección 7 |
+| 6 | Evaluar traductores: Google AI y tu cuenta de Claude Pro, además de DeepL (prioridad: natural, siglas y términos médicos, rápido) | ⏳ Pendiente. Hallazgos en la sección 7. Se junta con el plan del traductor médico pendiente de aprobación |
+| 7 | Analizador de contexto que autocorrija errores menores de transcripción (ej.: «calva» dicho por «calma») | ⏳ Pendiente. Diseño en la sección 7 |
+| 8 | 2026-12-11: la transcripción estuvo mucho menos precisa; compartió el enlace con otra persona | 🔎 En análisis: ver sección 7 |
+| — | Nota 5 de la lista del 12-10 llegó vacía | ❓ Pendiente de que el usuario la complete |
 
 ## 6. 3.ª prueba real — sesión de práctica larga en la web publicada (2026-12-03, ~1040 frases, ~2 h)
 
@@ -104,3 +110,55 @@ Pendiente de esta sesión:
   "This cuff/curve began suddenly" (cough), "shake your vitals" (check). → Probar un glosario médico como contexto,
   por idioma, solo después de detectar el idioma.
 - **Varias voces en una tarjeta** (instructor + alumno sin pausa): requiere separar hablantes; fuera de alcance por ahora.
+
+## 7. Análisis de las notas del 2026-12-10 / 11
+
+### 8. ¿Por qué estuvo menos precisa la transcripción (12-11)?
+- **Que otra persona use la página no puede afectar tu transcripción.** El modelo corre dentro del navegador de
+  cada quien; no hay servidor compartido, solo archivos estáticos en GitHub Pages.
+- **El motor de transcripción no cambió desde el 12-03 17:17** (commit 37b3e20). Los despliegues del 12-09 solo tocaron
+  la interfaz y la traducción. Si las sesiones buenas fueron con la misma versión publicada, el cambio no viene del código.
+  Si fueron con la copia local `localhost:4173` (más antigua), sí hay diferencia de versión: hay que confirmarlo.
+- **Candidatas, de más a menos probable:** (1) el audio de ese día (volumen bajo, ruido, varias voces superpuestas,
+  otra plataforma de llamada); (2) otro modelo cargado (ahora el selector se oculta tras cargar) o ejecución sin GPU;
+  (3) el re-chequeo de idioma de frases cortas (37b3e20) puede equivocarse con audio malo y cambiar un texto correcto;
+  (4) más hablantes/acentos distintos que en las prácticas anteriores.
+- **Datos que faltan:** el texto de esa sesión (📋 Copiar todo), el texto del indicador de estado (modelo y GPU), qué dirección
+  usó (nicora2244.github.io o localhost:4173) y desde qué aplicación se capturó el audio.
+- **Propuesta para no adivinar la próxima vez:** mostrar la versión de la página en el pie y un botón "📊 Diagnóstico" que copie
+  solo cifras (modelo, GPU, nº de frases, % con texto dudoso, nº de cambios de idioma, volumen medio), sin ningún texto.
+
+### 4–5. Juntar frases y unificar tartamudeos
+- **Juntar:** los segmentos consecutivos del mismo idioma con una pausa corta (< ~2,5 s) pasan a una tarjeta de turno que
+  crece; se puede desplegar para ver los segmentos originales. Los botones 📋/🌐 actúan sobre el turno completo.
+- **Arranques falsos:** si un segmento nuevo empieza con el texto del anterior (comparación aproximada de palabras), el nuevo
+  reemplaza al anterior ("I think… / I think that you should"). Tartamudeos dentro de un segmento ("the the", "no no no"):
+  se colapsan solo palabras funcionales repetidas; se conserva la repetición enfática. Una repetición idéntica y completa
+  de una frase (cuando el proveedor repite por petición del intérprete) **no** se une: se marca como repetición.
+- Lógica pura y con pruebas, sin cambiar el motor.
+
+### 6. Traductores: lo que verifiqué
+- **Tu cuenta de Claude Pro no sirve para la app:** [Pro no incluye acceso a la API](https://support.claude.com/en/articles/9876003-i-have-a-claude-pro-or-max-plan-why-do-i-need-to-pay-separately-for-api-usage);
+  la API se paga aparte en la Consola (por uso).
+- **Google tiene dos caminos distintos:**
+  - [Cloud Translation](https://cloud.google.com/translate/pricing): 500 000 caracteres gratis al mes en los modelos NMT (no en los LLM);
+    el modelo LLM cuesta ~10 USD por millón de caracteres de entrada y otro tanto de salida. No verifiqué su política de uso de datos.
+  - [API de Gemini](https://ai.google.dev/gemini-api/docs/pricing): en el nivel gratuito los datos se usan para mejorar productos de Google
+    y pueden ser revisados por personas. En el nivel de pago, no. **El nivel gratuito no sirve para texto de llamadas.**
+- Propuesta: un script de comparación (`scripts/compare-translators.ts`) con ~30 frases sintéticas (siglas BP, EEG, MRI, ER, PRN, BID…, dosis,
+  falsos amigos, regionalismos) y las claves de cada motor que tú pongas como variables de entorno. Mide exactitud de siglas, números,
+  naturalidad (revisión tuya) y velocidad.
+
+### 7. Analizador de contexto (calva → calma)
+Tres niveles, de menor a mayor costo y riesgo:
+1. **Glosario de confusiones fonéticas, local y gratis:** lista de pares frecuentes (chess/chest, cuff/cough, calva/calma…) y términos médicos;
+   si una palabra parece confundida con una del glosario, se **marca** con la sugerencia y un clic la aplica.
+2. **Contexto para Whisper:** pasar las últimas frases y los términos del glosario como contexto de cada segmento (ya se hace en continuaciones).
+   Requiere detectar el idioma antes, para que el contexto no lo sesgue.
+3. **Corrección con un modelo de lenguaje** (p. ej. Claude Haiku) viendo los últimos turnos: propone correcciones como diferencias visibles.
+   Sujeto a la misma aprobación de privacidad que la traducción con Claude.
+- **Regla de diseño:** nunca corregir en silencio. En contenido médico, un cambio automático de una palabra puede cambiar el sentido.
+
+### Orden propuesto
+A) diagnosticar la precisión (necesita tus datos) · B) tarjetas de turno y arranques falsos (4–5) · C) glosario de confusiones y contexto (7.1–7.2) ·
+D) comparación de traductores (6), tras decidir privacidad y claves · E) corrección con modelo (7.3).
