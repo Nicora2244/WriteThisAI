@@ -5,14 +5,13 @@
 
 import { icon } from './icons.ts';
 import { copyText, flashCopied } from './clipboard.ts';
-import { sanitizeHtml, htmlToText } from '../knowledge/sanitize.ts';
+import { initManual } from './manual.ts';
 import { clearPack, savePack } from '../knowledge/store.ts';
 import { MAX_PACK_BYTES, validatePack, type KnowledgePack } from '../knowledge/pack.ts';
 
 export type Tab = 'notes' | 'manual' | 'data';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 export interface Dock {
   setPack(pack: KnowledgePack | null): void;
@@ -22,6 +21,8 @@ export interface Dock {
   clearNotes(): void;
   setDataCount(n: number): void;
   show(tab: Tab): void;
+  /** Opens the Manual tab on a section (id from the knowledge file). */
+  showManual(sec: string): void;
 }
 
 export function initDock(onPackChange: (pack: KnowledgePack | null) => void = () => {}): Dock {
@@ -42,10 +43,26 @@ export function initDock(onPackChange: (pack: KnowledgePack | null) => void = ()
   tabs.forEach((t) =>
     t.addEventListener('click', () => {
       const tab = t.dataset.tab as Tab;
+      // Inside a manual section the tab is a shortcut back to the start.
+      if (tab === 'manual' && current === 'manual' && !manual.atHome()) return manual.home();
       // In a wide window one panel is always open; in the dock a second click closes it.
       select(current === tab && !wide.matches ? null : tab);
     }),
   );
+
+  // Wider column (or taller dock) for comfortable reading.
+  const grow = $('sideGrow');
+  grow.onclick = () => {
+    const on = side.classList.toggle('expanded');
+    grow.setAttribute('aria-pressed', String(on));
+    grow.textContent = on ? 'Reducir' : 'Ampliar';
+  };
+  // Esc steps back inside the manual.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && current === 'manual' && !(e.target instanceof HTMLInputElement && e.target.value)) {
+      if (manual.back()) e.preventDefault();
+    }
+  });
   const syncWidth = () => {
     if (wide.matches && current === null) select('notes');
   };
@@ -72,120 +89,26 @@ export function initDock(onPackChange: (pack: KnowledgePack | null) => void = ()
       return;
     }
     for (const n of pack.notes) {
-      const wrap = document.createElement('span');
-      wrap.className = 'group tight';
-      const main = Object.assign(document.createElement('button'), { className: 'chip', title: n.text });
-      main.textContent = n.label;
-      main.onclick = async () => {
-        if (await copyText(n.text)) flashCopied(main);
+      const row = document.createElement('div');
+      row.className = 'qnote';
+      const txt = document.createElement('div');
+      txt.className = 'qnote-t';
+      txt.append(Object.assign(document.createElement('strong'), { textContent: n.label }), Object.assign(document.createElement('code'), { textContent: n.text }));
+      const copy = Object.assign(document.createElement('button'), { className: 'chip', title: 'Copiar' });
+      copy.append(icon('copy'), 'Copiar');
+      copy.onclick = async () => {
+        if (await copyText(n.text)) flashCopied(copy, true);
       };
       const plus = Object.assign(document.createElement('button'), { className: 'chip', title: 'Insertar en el bloc de notas' });
-      plus.append(icon('insert'));
+      plus.append(icon('insert'), 'Insertar');
       plus.onclick = () => insert(n.text);
-      wrap.append(main, plus);
-      box.append(wrap);
+      row.append(txt, copy, plus);
+      box.append(row);
     }
   }
 
-  // ---------- Manual ----------
-  let query = '';
-  let cat = '';
-  const MAX_ROWS = 60;
-
-  function renderCats() {
-    const box = $('manualCats');
-    box.replaceChildren();
-    const mk = (id: string, label: string) => {
-      const b = Object.assign(document.createElement('button'), { className: 'chip', textContent: label });
-      b.setAttribute('aria-pressed', String(cat === id));
-      b.onclick = () => {
-        cat = id;
-        renderCats();
-        renderManual();
-      };
-      box.append(b);
-    };
-    mk('', 'Todo');
-    pack?.sections.forEach((s) => mk(s.id, s.title));
-  }
-
-  function sayRow(s: KnowledgePack['scripts'][number]) {
-    const row = document.createElement('div');
-    row.className = `say ${s.lang}`;
-    const p = document.createElement('p');
-    p.textContent = s.text;
-    if (s.hint || s.title) {
-      const sm = document.createElement('small');
-      sm.textContent = s.hint ? `${s.title} · ${s.hint}` : s.title;
-      p.append(sm);
-    }
-    const btn = Object.assign(document.createElement('button'), { className: 'copy-btn', title: 'Copiar' });
-    btn.append(icon('copy'), 'Copiar');
-    btn.onclick = async () => {
-      if (await copyText(s.text)) flashCopied(btn, true);
-    };
-    row.append(Object.assign(document.createElement('span'), { className: 'lang', textContent: s.lang.toUpperCase() }), p, btn);
-    return row;
-  }
-
-  function itemRow(it: KnowledgePack['manual'][number]) {
-    const d = document.createElement('details');
-    d.className = 'item';
-    const sum = document.createElement('summary');
-    sum.textContent = it.title;
-    sum.style.cssText = 'cursor:pointer;font-weight:700;font-size:14px';
-    const body = Object.assign(document.createElement('div'), { className: 'html' });
-    d.append(sum, body);
-    // The HTML is sanitized only when the item is opened.
-    d.addEventListener('toggle', () => {
-      if (d.open && !body.hasChildNodes()) {
-        body.append(sanitizeHtml(it.html));
-        // Scripts inside manual items come as blockquotes: give each a copy button.
-        body.querySelectorAll('blockquote').forEach((q) => {
-          const b = Object.assign(document.createElement('button'), { className: 'copy-btn', title: 'Copiar esta frase' });
-          b.append(icon('copy'), 'Copiar');
-          b.onclick = async () => {
-            if (await copyText((q.textContent ?? '').replace(/\s+/g, ' ').trim())) flashCopied(b, true);
-          };
-          q.append(' ', b);
-        });
-      }
-    });
-    return d;
-  }
-
-  const textCache = new WeakMap<object, string>();
-  const haystack = (o: object, make: () => string) => {
-    let t = textCache.get(o);
-    if (t === undefined) textCache.set(o, (t = norm(make())));
-    return t;
-  };
-
-  function renderManual() {
-    const list = $('manualList');
-    list.replaceChildren();
-    if (!pack) return;
-    const q = norm(query.trim());
-    const sectionTitle = new Map(pack.sections.map((s) => [s.id, s.title]));
-    const scripts = pack.scripts.filter(
-      (s) => (!cat || s.section === cat) && (!q || haystack(s, () => `${s.title} ${s.text} ${s.hint ?? ''} ${sectionTitle.get(s.section) ?? ''}`).includes(q)),
-    );
-    const items = pack.manual.filter(
-      (m) => (!cat || m.section === cat) && (!q || haystack(m, () => `${m.title} ${m.tags} ${htmlToText(m.html)} ${sectionTitle.get(m.section) ?? ''}`).includes(q)),
-    );
-    let shown = 0;
-    const room = () => shown < MAX_ROWS;
-    for (const s of scripts) if (room()) (list.append(sayRow(s)), shown++);
-    for (const m of items) if (room()) (list.append(itemRow(m)), shown++);
-    const total = scripts.length + items.length;
-    if (!total) list.append(Object.assign(document.createElement('p'), { className: 'small muted', textContent: 'No hay resultados. Prueba otra palabra, por ejemplo "hold", "deletrear" o "transferir".' }));
-    else if (total > shown) list.append(Object.assign(document.createElement('p'), { className: 'small muted', textContent: `Hay ${total - shown} más: afina la búsqueda.` }));
-  }
-
-  $('manualSearch').addEventListener('input', (e) => {
-    query = (e.target as HTMLInputElement).value;
-    renderManual();
-  });
+  // ---------- Manual (drill-down, see manual.ts) ----------
+  const manual = initManual();
 
   // ---------- Importing the pack ----------
   function packMessage(text: string, isError = false) {
@@ -228,10 +151,8 @@ export function initDock(onPackChange: (pack: KnowledgePack | null) => void = ()
       $('manualBox').hidden = !p;
       if (p) {
         $('packInfo').textContent = `${p.name} · ${p.scripts.length} frases, ${p.manual.length} apartados, ${p.glossary.length} términos, ${p.acronyms.length} siglas.`;
-        cat = '';
-        renderCats();
-        renderManual();
       }
+      manual.setPack(p);
       renderQuickNotes();
     },
     insertNote(text) {
@@ -247,6 +168,10 @@ export function initDock(onPackChange: (pack: KnowledgePack | null) => void = ()
       el.hidden = n === 0;
     },
     show: (tab) => select(tab),
+    showManual(sec) {
+      select('manual');
+      manual.open(sec);
+    },
   };
   api.setPack(null);
   return api;

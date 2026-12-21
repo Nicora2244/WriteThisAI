@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-pal="midnight">
+<html lang="es" data-pal="ivory">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -85,6 +85,8 @@
           <button class="tab" role="tab" aria-selected="false" data-tab="notes">Notas</button>
           <button class="tab" role="tab" aria-selected="false" data-tab="manual">Manual</button>
           <button class="tab" role="tab" aria-selected="false" data-tab="data">Datos <span id="dataCount" class="n" hidden>0</span></button>
+          <span class="spacer"></span>
+          <button id="sideGrow" class="ghost" aria-pressed="false" title="Hace más ancha esta columna para leer con comodidad">Ampliar</button>
         </div>
         <div class="panels">
           <div class="panel" data-panel="notes" hidden>
@@ -107,8 +109,7 @@
             </div>
             <div id="manualBox" hidden>
               <input id="manualSearch" class="search" type="search" placeholder="Buscar: hold, deletrear, transferir, apellido…" aria-label="Buscar en el manual" autocomplete="off" />
-              <div id="manualCats" class="cats"></div>
-              <div id="manualList"></div>
+              <div id="manualView" class="mview"></div>
               <p class="small muted" id="packInfo" style="margin-top: 12px"></p>
               <button id="packRemove" class="chip">Quitar el archivo de este navegador</button>
             </div>

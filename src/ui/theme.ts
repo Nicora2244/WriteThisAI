@@ -2,8 +2,8 @@
 // on this browser (it is a preference, not call data).
 
 export const PALETTES = [
-  { id: 'midnight', label: 'Medianoche' },
   { id: 'ivory', label: 'Marfil' },
+  { id: 'midnight', label: 'Medianoche' },
   { id: 'ember', label: 'Brasa' },
 ] as const;
 
@@ -20,7 +20,7 @@ export function loadPalette(): PaletteId {
   } catch {
     /* storage unavailable */
   }
-  return 'midnight';
+  return 'ivory';
 }
 
 export function applyPalette(id: PaletteId) {

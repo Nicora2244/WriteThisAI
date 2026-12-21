@@ -852,6 +852,8 @@ if (demo) {
   feed('en', 'The last name is Hernandez.', 80000);
   const tab = new URLSearchParams(location.search).get('tab');
   if (tab === 'notes' || tab === 'manual' || tab === 'data') dock.show(tab);
+  const secParam = new URLSearchParams(location.search).get('sec');
+  if (secParam) dock.showManual(secParam);
   };
   // Dev only: use the local knowledge file if it was built (private/ is never published).
   void fetch('/private/knowledge-pack.json')
