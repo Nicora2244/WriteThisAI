@@ -573,3 +573,19 @@ button.primary:hover:not(:disabled) { background: var(--cta-bg); border-color: t
 @media (max-width: 520px) { .tabseg .tab { padding: 0 6px; font-size: 12.5px; } }
 .ruta-warn { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 11px 13px; border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); border-radius: 12px; background: var(--warn-soft); }
 .ruta-warn p { margin: 0; font-size: 13.5px; line-height: 1.45; }
+
+/* ---------- Dock height handle (split screen) ---------- */
+.side { position: relative; }
+.side-resize { display: none; }
+@media (max-width: 899px) {
+  .side-resize { display: block; position: absolute; top: 0; left: 0; right: 0; height: 12px; z-index: 6; cursor: ns-resize; touch-action: none; }
+  .side-resize::before { content: ''; position: absolute; left: 50%; top: 3px; width: 54px; height: 4px; margin-left: -27px; border-radius: 2px; background: var(--muted); opacity: 0.55; transition: opacity 0.15s, background 0.15s; }
+  .side-resize:hover::before, .side-resize:focus-visible::before, .side.dragging .side-resize::before { opacity: 1; background: var(--grad); }
+  .side-resize:focus-visible { outline: none; }
+  .side.sized { max-height: none; }
+  .side.sized .panels { max-height: none; }
+  .side.sized.closed { height: auto !important; }
+  .side.dragging { user-select: none; }
+  body:has(.side.dragging) { cursor: ns-resize; user-select: none; }
+}
+@media (max-width: 899px) { .tabs { padding-top: 14px; } }

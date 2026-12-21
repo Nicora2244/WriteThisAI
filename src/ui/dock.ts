@@ -67,7 +67,74 @@ export function initDock(onPackChange: (pack: KnowledgePack | null) => void = ()
     const on = side.classList.toggle('expanded');
     grow.setAttribute('aria-pressed', String(on));
     grow.title = on ? 'Reducir esta columna' : 'Ampliar esta columna';
+    if (!wide.matches) applyDockH(on ? window.innerHeight * 0.8 : savedH);
   };
+
+  // ---------- Dock height: drag the line above it (split screen) ----------
+  const handle = $('sideResize');
+  const DOCK_KEY = 'writethisai.dockH';
+  const MIN_H = 52;
+  const clampH = (px: number) => Math.max(MIN_H, Math.min(px, window.innerHeight - 170));
+  let savedH: number | null = null;
+  try {
+    const v = Number(localStorage.getItem(DOCK_KEY));
+    if (v > 0) savedH = v;
+  } catch {
+    /* storage unavailable */
+  }
+  function applyDockH(px: number | null) {
+    if (px === null || wide.matches) {
+      side.style.height = '';
+      side.classList.remove('sized');
+      return;
+    }
+    side.style.height = clampH(px) + 'px';
+    side.classList.add('sized');
+  }
+  function keepH(px: number | null) {
+    savedH = px;
+    try {
+      if (px === null) localStorage.removeItem(DOCK_KEY);
+      else localStorage.setItem(DOCK_KEY, String(Math.round(px)));
+    } catch {
+      /* ignore */
+    }
+  }
+  applyDockH(savedH);
+  handle.addEventListener('pointerdown', (e) => {
+    if (wide.matches) return;
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    if (current === null) select('notes');
+    const startY = e.clientY;
+    const startH = side.getBoundingClientRect().height;
+    side.classList.add('dragging');
+    const move = (ev: PointerEvent) => applyDockH(startH + (startY - ev.clientY));
+    const up = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up);
+      side.classList.remove('dragging');
+      keepH(side.getBoundingClientRect().height);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
+  });
+  // Double click puts it back to the default height; arrow keys nudge it.
+  handle.addEventListener('dblclick', () => {
+    applyDockH(null);
+    keepH(null);
+  });
+  handle.addEventListener('keydown', (e) => {
+    if (wide.matches || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const h = side.getBoundingClientRect().height + (e.key === 'ArrowUp' ? 28 : -28);
+    applyDockH(h);
+    keepH(side.getBoundingClientRect().height);
+  });
+  wide.addEventListener('change', () => applyDockH(savedH));
+  window.addEventListener('resize', () => side.classList.contains('sized') && applyDockH(side.getBoundingClientRect().height));
   // Esc steps back inside the manual.
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && current === 'manual' && !(e.target instanceof HTMLInputElement && e.target.value)) {
