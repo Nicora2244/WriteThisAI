@@ -172,7 +172,16 @@ Decisiones del usuario: pausa fija en 0,85 s; solo el modelo Small; interfaz má
   barra de herramientas con un botón principal "Capturar llamada" que se cambia por el medidor y "Detener" mientras captura; iconos en vez de emojis;
   etiquetas "Proveedor · EN" / "Paciente · ES"; menos botones (se quitó el selector de modelo, el deslizador de pausa y la casilla de silencio:
   los archivos siempre se transcriben sin sonido).
-- [ ] **Bloque 2 — turnos compactos:** unir segmentos seguidos del mismo hablante, arranques falsos y tartamudeos.
+- [x] **Bloque 2 — turnos compactos** (`src/core/turns.ts`, 15 pruebas): una tarjeta por turno de cada hablante (pausa < 2,5 s y mismo idioma);
+  un arranque falso ("I think" → "I think that you should") se reemplaza por la frase completa, con regla estricta (todo el fragmento debe
+  coincidir palabra por palabra, para no pisar dos preguntas distintas con el mismo comienzo); tartamudeos ("the the", "I think I think")
+  colapsados sin tocar el énfasis ("no, no") ni los dígitos; muletillas dentro de un turno se descartan y las sueltas quedan atenuadas;
+  los dígitos dictados heredan al hablante y se unen; repetición casi idéntica de lo ya dicho se marca "repetición" (sin unirla).
+  Cada tarjeta tiene **Copiar** y **Traducir** del turno completo; si el turno crece tras traducirlo, la traducción se marca desactualizada.
+  Probado con una conversación simulada (modo `?demo` solo en desarrollo): 13 segmentos → 8 tarjetas.
+  Corregido de paso: "una" ya no se marca como dato (los números en palabras solo cuentan si les sigue una unidad o un tiempo) y se
+  completaron los números en palabras (trece, catorce, sesenta…).
+  Pendiente de ese diseño: copiar una sola frase dentro de un turno largo (por ahora se selecciona con el ratón).
 - [ ] **Bloque 3 — DeepL traduciendo el turno completo** (probar con una frase real).
 - [x] **Contador de uso de DeepL** (pedido por el usuario): junto al botón DeepL, con colores a 80 % / 95 % / 100 %; ventana con barra,
   "Este mes" y "Esta sesión". Se actualiza tras cada traducción, al volver a la pestaña, cada 5 min y al abrir la ventana.

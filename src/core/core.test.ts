@@ -70,6 +70,12 @@ describe('highlight', () => {
       'data:dos veces al día',
     ]);
   });
+  it('marks number words only when a unit or a time follows', () => {
+    expect(kinds('Tengo una medicina y voy a pedir una repetición')).toEqual([]);
+    expect(kinds('hace tres meses no me viene la menstruación')).toEqual(['data:tres meses']);
+    expect(kinds('take twenty milligrams for fourteen days')).toEqual(['data:twenty milligrams', 'data:fourteen days']);
+    expect(kinds('una vez al día')).toEqual(['data:una vez al día']);
+  });
   it('marks allergies and red flags', () => {
     expect(kinds('soy alérgica a la penicilina')).toEqual(['alert:alérgica']);
     expect(kinds('please go to the emergency room')).toEqual(['alert:emergency room']);

@@ -1,7 +1,8 @@
 import { AudioCapture, type SourceKind } from './audio/capture.ts';
 import { Segmenter } from './core/segmenter.ts';
 import { highlight, isQuestion, type Span } from './core/highlight.ts';
-import { isFiller, isNumberFragment, joinNumberFragments } from './core/text.ts';
+import { isFiller } from './core/text.ts';
+import { pieces, Turns, turnText as turnPlainText, type Turn, type TurnSeg } from './core/turns.ts';
 import {
   clearTranslationCache,
   isConfigured,
@@ -110,19 +111,6 @@ interface Pending {
   startMs: number;
   endMs: number;
 }
-/** The most recent finished card, so dictated numbers can be joined into it. */
-let lastCard: {
-  /** Id of the last segment merged into this card (to check the next one follows it). */
-  id: number;
-  /** Id of the card's line in `lines` (the first segment's id). */
-  lineId: number;
-  li: HTMLLIElement;
-  text: string;
-  lang: string;
-  endMs: number;
-  isNum: boolean;
-  factLi: HTMLLIElement | null;
-} | null = null;
 const pending = new Map<number, Pending>();
 let nextId = 1;
 let stickToBottom = true;
@@ -200,6 +188,91 @@ function factSpans(spans: Span[]): Span[] {
     .flatMap((s, i) => (i ? [{ text: ' · ', kind: 'text' as const }, s] : [s]));
 }
 
+// ---------- Turns: one card per speaker turn ----------
+// Segments arrive cut by pauses; core/turns.ts decides whether each one continues the current
+// turn, replaces a false start, or opens a new turn. Here we only draw the result.
+
+let turns = new Turns();
+/** turn id -> its card */
+const cards = new Map<number, HTMLLIElement>();
+
+interface SegInfo {
+  clock: string;
+  latency: number;
+  ms: number;
+  lowConfidence: boolean;
+  langFixed: boolean;
+  langConfidence: number;
+  looped: boolean;
+  question: boolean;
+  factLi: HTMLLIElement | null;
+  qLi: HTMLLIElement | null;
+}
+/** segment id -> what we know about it (flags, side-panel entries) */
+const segInfo = new Map<number, SegInfo>();
+
+function dropSegSide(id: number) {
+  const i = segInfo.get(id);
+  i?.factLi?.remove();
+  i?.qLi?.remove();
+  segInfo.delete(id);
+}
+
+function resetTurns() {
+  turns = new Turns();
+  cards.clear();
+  segInfo.clear();
+}
+
+const mk = (className: string, textContent: string, title = '') =>
+  Object.assign(document.createElement('span'), { className, textContent, title });
+
+function renderTurn(turn: Turn, li: HTMLLIElement) {
+  const infos = turn.segs.map((sg) => segInfo.get(sg.id)!);
+  const first = infos[0];
+  const last = infos[infos.length - 1];
+  li.className = `utt turn ${turn.lang}`;
+
+  const meta = li.querySelector('.meta')!;
+  meta.replaceChildren(
+    mk('tag', turn.lang === 'en' ? 'Proveedor · EN' : 'Paciente · ES'),
+    mk('', first.clock),
+    mk('', `${(last.latency / 1000).toFixed(1)} s`, `Modelo: ${last.ms} ms · total desde el fin de la frase: ${last.latency} ms`),
+  );
+  const flag = (text: string, title: string) => meta.append(mk('flag', text, title));
+  if (infos.some((i) => i.langFixed)) flag('idioma corregido', 'Whisper dudó del idioma; se corrigió');
+  else if (infos.some((i) => i.langConfidence < 0.7)) flag('idioma dudoso', 'Whisper no estaba seguro del idioma');
+  if (infos.some((i) => i.lowConfidence)) flag('texto dudoso', 'El modelo no está seguro de estas palabras: verifica antes de usarlas');
+  if (infos.some((i) => i.looped)) flag('repetición recortada', 'El modelo repitió una frase varias veces; se dejó una sola vez');
+  if (turn.repeatOf !== null) meta.append(mk('', 'repetición', 'Repite casi palabra por palabra algo que esta persona ya dijo'));
+  if (infos.some((i) => i.question)) meta.append(mk('', 'pregunta'));
+  meta.append(copyButtons());
+
+  // One span per piece, so only the doubtful part of a long turn is underlined.
+  const body = li.querySelector('.text') as HTMLElement;
+  body.replaceChildren(
+    ...pieces(turn).flatMap((pc, k) => {
+      const span = document.createElement('span');
+      span.className = 'seg' + (pc.segIds.some((id) => segInfo.get(id)?.lowConfidence) ? ' doubtful' : '');
+      renderSpans(span, highlight(pc.text));
+      return k ? [document.createTextNode(' '), span] : [span];
+    }),
+  );
+
+  // "Copiar todo": one line per turn, kept current as the turn grows.
+  const text = turnPlainText(turn);
+  const line = lines.find((l) => l.id === turn.id);
+  if (line) line.text = text;
+  else {
+    lines.push({ id: turn.id, time: first.clock, lang: turn.lang.toUpperCase(), text });
+    lines.sort((a, b) => a.id - b.id);
+  }
+
+  // A translation made before the turn grew no longer matches it.
+  const tr = li.querySelector<HTMLElement>('.tr');
+  if (tr) tr.classList.toggle('stale', tr.dataset.src !== text);
+}
+
 function onResult(r: Extract<WorkerOut, { type: 'result' }>) {
   const p = pending.get(r.id);
   if (!p) return; // cleared meanwhile
@@ -211,53 +284,52 @@ function onResult(r: Extract<WorkerOut, { type: 'result' }>) {
     return;
   }
 
-  // Dictated numbers come in pieces ("2-0-0" … "8456" … "5017"): join them into one card.
-  const isNum = isNumberFragment(r.text);
-  if (isNum && lastCard?.isNum && lastCard.id === r.id - 1 && p.startMs - lastCard.endMs < 2500) {
-    const c = lastCard;
-    c.text = joinNumberFragments(c.text, r.text);
-    c.endMs = p.endMs;
-    renderSpans(c.li.querySelector('.text') as HTMLElement, highlight(c.text));
-    const line = lines.find((l) => l.id === c.lineId);
-    if (line) line.text = c.text;
-    if (c.factLi) renderSpans(c.factLi.lastElementChild as HTMLElement, factSpans(highlight(c.text)));
-    c.id = r.id;
-    p.li.remove();
+  const res = turns.add({
+    id: r.id,
+    startMs: p.startMs,
+    endMs: p.endMs,
+    lang: r.lang,
+    text: r.text,
+    filler: isFiller(r.text),
+  });
+  if (res.kind === 'dropped') {
+    p.li.remove(); // a hesitation in the middle of a turn: nothing to show
+    return;
+  }
+  if (res.kind === 'standalone') {
+    p.li.className = `utt ${r.lang} filler`;
+    (p.li.querySelector('.text') as HTMLElement).textContent = r.text;
     scrollIfNeeded();
     return;
   }
-  const latency = Math.round(performance.now() - p.emittedAt);
-  const role = r.lang === 'en' ? 'Proveedor · EN' : 'Paciente · ES';
-  const filler = isFiller(r.text);
-  p.li.className = `utt ${r.lang}${filler ? ' filler' : ''}${r.lowConfidence && !filler ? ' doubtful' : ''}`;
-  const meta = p.li.querySelector('.meta')!;
-  meta.innerHTML = '';
-  const tag = Object.assign(document.createElement('span'), { className: 'tag', textContent: role });
-  const time = Object.assign(document.createElement('span'), { textContent: p.clock });
-  const lat = Object.assign(document.createElement('span'), {
-    textContent: `${(latency / 1000).toFixed(1)} s`,
-    title: `Modelo: ${r.ms} ms · total desde el fin de la frase: ${latency} ms`,
+
+  const seg: TurnSeg = res.seg;
+  if (res.kind === 'replace') dropSegSide(res.previous.id);
+  const q = isQuestion(seg.text);
+  const facts = factSpans(highlight(seg.text));
+  segInfo.set(seg.id, {
+    clock: p.clock,
+    latency: Math.round(performance.now() - p.emittedAt),
+    ms: r.ms,
+    lowConfidence: r.lowConfidence,
+    langFixed: r.langFixed,
+    langConfidence: r.langConfidence,
+    looped: r.looped,
+    question: q,
+    factLi: facts.length ? addSideItem(ui.facts, p.clock, res.turn.lang, facts) : null,
+    qLi: q ? addSideItem(ui.questions, p.clock, res.turn.lang, [{ text: seg.text, kind: 'text' }]) : null,
   });
-  meta.append(tag, time, lat);
-  const flag = (textContent: string, title: string) =>
-    meta.append(Object.assign(document.createElement('span'), { className: 'flag', textContent, title }));
-  if (r.langFixed) flag('idioma corregido', 'Whisper dudó del idioma; se corrigió según las palabras escritas');
-  else if (r.langConfidence < 0.7) flag('idioma dudoso', `Confianza del idioma: ${Math.round(r.langConfidence * 100)} %`);
-  if (r.lowConfidence && !filler) flag('texto dudoso', 'El modelo no está seguro de estas palabras: verifica antes de usarlas');
-  if (r.looped) flag('repetición recortada', 'El modelo repitió una frase varias veces; se dejó una sola vez');
-  const q = !filler && isQuestion(r.text);
-  if (q) meta.append(Object.assign(document.createElement('span'), { textContent: 'pregunta' }));
-  meta.append(copyButtons());
 
-  lines.push({ id: r.id, time: p.clock, lang: r.lang.toUpperCase(), text: r.text });
-  lines.sort((a, b) => a.id - b.id);
-  const spans = highlight(r.text);
-  renderSpans(p.li.querySelector('.text') as HTMLElement, spans);
-
-  const facts = filler ? [] : factSpans(spans);
-  const factLi = facts.length ? addSideItem(ui.facts, p.clock, r.lang, facts) : null;
-  lastCard = { id: r.id, lineId: r.id, li: p.li, text: r.text, lang: r.lang, endMs: p.endMs, isNum, factLi };
-  if (q) addSideItem(ui.questions, p.clock, r.lang, [{ text: r.text, kind: 'text' }]);
+  let li: HTMLLIElement;
+  if (res.kind === 'new') {
+    li = p.li; // the "transcribiendo…" placeholder becomes the turn's card
+    li.innerHTML = '<div class="meta"></div><div class="text"></div>';
+    cards.set(res.turn.id, li);
+  } else {
+    li = cards.get(res.turn.id)!; // append / replace: grow the existing card
+    p.li.remove();
+  }
+  renderTurn(res.turn, li);
   scrollIfNeeded();
 }
 
@@ -356,7 +428,7 @@ async function startSource(kind: SourceKind, file?: File) {
   try {
     segmenter.reset();
     prevSegmentForced = false;
-    lastCard = null;
+    resetTurns(); // a new capture restarts the audio clock
     sourceKind = kind;
     await capture.start(kind, file, { silent: true });
     syncControls();
@@ -406,7 +478,7 @@ ui.clear.onclick = () => {
   ui.clear.classList.remove('armed');
   pending.clear();
   lines.length = 0;
-  lastCard = null;
+  resetTurns();
   ui.transcript.replaceChildren();
   ui.facts.replaceChildren();
   ui.questions.replaceChildren();
@@ -448,10 +520,8 @@ function copyButtons(): HTMLElement {
   const wrap = document.createElement('span');
   wrap.className = 'copy-actions';
   wrap.append(
-    actionButton('copy', 'line', 'copy', 'Copiar esta frase'),
-    actionButton('copy', 'turn', 'copy', 'Copiar todo el turno: las frases seguidas de la misma persona', 'turno'),
-    actionButton('tr', 'line', 'translate', 'Traducir esta frase con DeepL'),
-    actionButton('tr', 'turn', 'translate', 'Traducir todo el turno con DeepL', 'turno'),
+    actionButton('copy', 'line', 'copy', 'Copiar este turno', 'Copiar'),
+    actionButton('tr', 'line', 'translate', 'Traducir este turno con DeepL', 'Traducir'),
   );
   return wrap;
 }
@@ -460,20 +530,6 @@ const cardText = (li: Element) => (li.querySelector('.text') as HTMLElement | nu
 // Fillers ("Um…") don't break a turn: they belong to whoever is talking around them.
 const cardLang = (li: Element): string | null =>
   li.classList.contains('en') ? 'en' : li.classList.contains('es') ? 'es' : null;
-
-/** The phrases around `li` spoken in a row by the same person (same language). */
-function turnText(li: Element): string {
-  const lang = cardLang(li);
-  let first: Element = li;
-  while (first.previousElementSibling && cardLang(first.previousElementSibling) === lang) {
-    first = first.previousElementSibling;
-  }
-  const parts: string[] = [];
-  for (let el: Element | null = first; el && cardLang(el) === lang; el = el.nextElementSibling) {
-    if (!el.classList.contains('filler')) parts.push(cardText(el));
-  }
-  return parts.join(' ');
-}
 
 async function copyText(text: string): Promise<boolean> {
   if (!text) return false;
@@ -506,18 +562,16 @@ ui.transcript.addEventListener('click', async (e) => {
   const trBtn = (e.target as Element).closest<HTMLButtonElement>('button[data-tr]');
   if (trBtn) {
     const card = trBtn.closest('li.utt');
-    if (card) void translateCard(card as HTMLElement, trBtn.dataset.tr === 'turn');
+    if (card) void translateCard(card as HTMLElement);
     return;
   }
   const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-copy]');
   const li = btn?.closest('li.utt');
   if (!btn || !li) return;
   const text =
-    btn.dataset.copy === 'turn'
-      ? turnText(li)
-      : btn.dataset.copy === 'tr'
-        ? (btn.closest('.tr')?.querySelector<HTMLElement>('.tr-text')?.innerText.trim() ?? '')
-        : cardText(li);
+    btn.dataset.copy === 'tr'
+      ? (btn.closest('.tr')?.querySelector<HTMLElement>('.tr-text')?.innerText.trim() ?? '')
+      : cardText(li);
   if (await copyText(text)) flashCopied(btn, true);
 });
 
@@ -661,13 +715,13 @@ dl.save.onclick = async () => {
   refreshDeepl();
 };
 
-async function translateCard(li: HTMLElement, wholeTurn: boolean) {
+async function translateCard(li: HTMLElement) {
   if (!isConfigured(deepl)) {
     openPanel();
     return;
   }
   const lang = cardLang(li) as Lang | null;
-  const text = wholeTurn ? turnText(li) : cardText(li);
+  const text = cardText(li);
   if (!lang || !text) return;
 
   let out = li.querySelector<HTMLElement>('.tr');
@@ -680,6 +734,7 @@ async function translateCard(li: HTMLElement, wholeTurn: boolean) {
   try {
     const translated = await translate(deepl, text, targetFor(lang));
     out.className = 'tr';
+    out.dataset.src = text; // to notice if the turn grows afterwards
     const body = Object.assign(document.createElement('span'), { className: 'tr-text', textContent: translated });
     out.replaceChildren(body, actionButton('copy', 'tr', 'copy', 'Copiar la traducción'));
   } catch (err) {
@@ -690,8 +745,35 @@ async function translateCard(li: HTMLElement, wholeTurn: boolean) {
   scrollIfNeeded();
 }
 
+// ---------- Dev-only demo (?demo): a scripted conversation, no model and no audio ----------
+// Lets the card layout be checked (and screenshotted) with the hard cases. Stripped from production builds.
+const demo = import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
+if (demo) {
+  type R = Extract<WorkerOut, { type: 'result' }>;
+  const feed = (lang: 'en' | 'es', text: string, startMs: number, extra: Partial<R> = {}) => {
+    const id = addPending(`10:${String(Math.floor(startMs / 1000 / 60)).padStart(2, '0')}:${String(Math.floor(startMs / 1000) % 60).padStart(2, '0')}`, startMs, startMs + 1500);
+    onResult({
+      type: 'result', id, text, lang, langConfidence: 0.99, avgLogprob: -0.3, ms: 900, dropped: false,
+      looped: false, langFixed: false, lowConfidence: false, ...extra,
+    });
+  };
+  feed('en', 'Do you have any chronic', 0);
+  feed('en', 'Do you have any chronic medical conditions like asthma, diabetes, or heart disease?', 2200); // false start
+  feed('es', 'No, ninguna, solo me han diagnosticado con prediabetes', 7000);
+  feed('es', 'Um...', 9000, { text: 'Um...' }); // hesitation inside the turn
+  feed('es', 'pero estoy cuidando mi dieta que que hago ejercicio y tomo una medicina.', 10500, { lowConfidence: true });
+  feed('en', 'What is your best contact number?', 16000);
+  feed('es', 'Mi número es', 19500);
+  feed('en', '200-845-', 21500); // digits mislabelled as English
+  feed('en', '6', 23200);
+  feed('en', 'Do you smoke or drink alcohol, and have you ever been tested for tuberculosis?', 30000);
+  feed('es', 'Este es el intérprete, voy a pedir una repetición.', 36000);
+  feed('en', 'Do you smoke or drink alcohol, and have you ever been tested for tuberculosis?', 42000); // requested repeat
+  feed('en', 'Um...', 60000, { text: 'Um...' }); // stand-alone hesitation
+}
+
 // ---------- Start ----------
 renderUsage();
 void refreshUsage();
 syncControls();
-loadModel();
+if (!demo) loadModel();

@@ -147,7 +147,7 @@ button.compact { padding: 0 9px; font-weight: 700; }
 .utt .text { overflow-wrap: anywhere; line-height: 1.45; }
 .utt.filler { padding: 2px 12px; opacity: .45; font-size: .8em; }
 .utt.filler .meta { display: none; }
-.utt.doubtful .text { text-decoration: underline dotted var(--warn); text-underline-offset: 4px; }
+.seg.doubtful { text-decoration: underline dotted var(--warn); text-underline-offset: 4px; }
 .flag { color: var(--warn); }
 .flag::before {
   content: '!';
@@ -172,6 +172,8 @@ mark.alert { background: var(--alert-bg); color: var(--alert-ink); font-weight: 
 
 .tr { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; padding: 6px 10px; border-radius: 6px; border-left: 3px solid var(--muted); background: var(--bg); }
 .tr .tr-text { flex: 1; overflow-wrap: anywhere; font-weight: 600; }
+.tr.stale { opacity: .6; }
+.tr.stale .tr-text::after { content: ' (la frase cambió: vuelve a traducir)'; font-size: .75em; font-weight: 400; color: var(--warn); }
 .tr.loading { opacity: .6; font-style: italic; }
 .tr.error { border-color: var(--danger); color: var(--danger); font-size: .85em; }
 .utt.en .tr { border-color: var(--es); }
