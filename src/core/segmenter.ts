@@ -20,7 +20,7 @@ export interface SegmenterOptions {
 }
 
 export const DEFAULT_OPTIONS: SegmenterOptions = {
-  minSilenceMs: 650,
+  minSilenceMs: 850,
   maxSegmentMs: 12000,
   minSpeechMs: 350,
   preRollMs: 300,

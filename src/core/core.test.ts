@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { highlight, isQuestion } from './highlight.ts';
-import { Segmenter, SAMPLE_RATE, type Segment } from './segmenter.ts';
+import { DEFAULT_OPTIONS, Segmenter, SAMPLE_RATE, type Segment } from './segmenter.ts';
 import { isHallucination } from '../asr/whisper.ts';
 import { reconcileLang } from './lang.ts';
 import { collapseRepeats, isFiller, isNumberFragment, joinNumberFragments } from './text.ts';
@@ -114,6 +114,12 @@ function run(parts: Float32Array[], opts = {}) {
 }
 
 describe('Segmenter', () => {
+  it('closes a phrase after 0.85 s of silence (the value chosen after real calls)', () => {
+    expect(DEFAULT_OPTIONS.minSilenceMs).toBe(850);
+    // 0.7 s of silence is not enough to close the phrase, 0.9 s is.
+    expect(run([silence(500), tone(1000), silence(700), tone(1000), silence(1200)])).toHaveLength(1);
+    expect(run([silence(500), tone(1000), silence(900), tone(1000), silence(1200)])).toHaveLength(2);
+  });
   it('splits utterances separated by silence', () => {
     const segs = run([silence(1000), tone(1500), silence(1000), tone(2000), silence(1000)]);
     expect(segs).toHaveLength(2);

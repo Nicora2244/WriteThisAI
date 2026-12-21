@@ -162,3 +162,19 @@ Tres niveles, de menor a mayor costo y riesgo:
 ### Orden propuesto
 A) diagnosticar la precisión (necesita tus datos) · B) tarjetas de turno y arranques falsos (4–5) · C) glosario de confusiones y contexto (7.1–7.2) ·
 D) comparación de traductores (6), tras decidir privacidad y claves · E) corrección con modelo (7.3).
+
+## 8. Noche del 2026-12-20 — plan para la capacidad de la sesión
+
+Decisiones del usuario: pausa fija en 0,85 s; solo el modelo Small; interfaz más simple y profesional; compactar turnos.
+
+- [x] **DeepL de punta a punta:** intermediario desplegado en Cloudflare (`interpretthisforme.workers.dev`), claves guardadas, la app conectó ("✓ Conectado").
+- [x] **Bloque 1 — interfaz simple:** pausa fija en 0,85 s (sin deslizador); solo Small, que se prepara solo al abrir (con "Reintentar" si falla);
+  barra de herramientas con un botón principal "Capturar llamada" que se cambia por el medidor y "Detener" mientras captura; iconos en vez de emojis;
+  etiquetas "Proveedor · EN" / "Paciente · ES"; menos botones (se quitó el selector de modelo, el deslizador de pausa y la casilla de silencio:
+  los archivos siempre se transcriben sin sonido).
+- [ ] **Bloque 2 — turnos compactos:** unir segmentos seguidos del mismo hablante, arranques falsos y tartamudeos.
+- [ ] **Bloque 3 — DeepL traduciendo el turno completo** (probar con una frase real).
+- [ ] **Bloque 4 — diagnóstico:** versión visible y botón con cifras sin texto.
+- [ ] **Bloque 5 — glosario de confusiones** (calva/calma, chess/chest…).
+- [ ] **Bloque 6 — cierre:** pruebas, publicación estable y lista "antes de la primera llamada". Versión congelada a las 11 pm.
+- [ ] Cambio de nombre a InterpretThisForMe (decidir qué hacer con el repositorio y el enlace ya compartido).

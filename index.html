@@ -7,13 +7,17 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <header class="bar">
+    <header class="topbar">
       <h1>WriteThisAI</h1>
-      <span id="status" class="pill">Modelo sin cargar</span>
+      <span id="status" class="pill">Preparando modelo…</span>
       <span class="spacer"></span>
-      <button id="deeplBtn" class="icon" title="Configurar la traducción con DeepL">🌐 DeepL</button>
-      <button id="fontDown" class="icon" title="Letra más pequeña">A−</button>
-      <button id="fontUp" class="icon" title="Letra más grande">A+</button>
+      <button id="deeplBtn" class="ghost" title="Configurar la traducción con DeepL">
+        <span id="deeplDot" class="dot"></span>DeepL
+      </button>
+      <span class="group tight">
+        <button id="fontDown" class="ghost compact" title="Letra más pequeña">A−</button>
+        <button id="fontUp" class="ghost compact" title="Letra más grande">A+</button>
+      </span>
     </header>
 
     <section id="deeplPanel" class="deepl-panel" hidden>
@@ -27,46 +31,43 @@
       </div>
       <div class="row">
         <button id="deeplSave" class="primary">Guardar y probar</button>
-        <label class="small muted"><input id="deeplRemember" type="checkbox" /> Recordar la clave</label>
-        <button id="deeplClose">Cerrar</button>
+        <label class="check"><input id="deeplRemember" type="checkbox" /> Recordar la clave en este navegador</label>
+        <button id="deeplClose" class="ghost">Cerrar</button>
       </div>
-      <div id="deeplMsg" class="small muted">Solo se envía a DeepL la frase en la que pulses 🌐. Guía: <code>docs/DEEPL.md</code></div>
+      <div id="deeplMsg" class="small muted">Solo se envía a DeepL la frase que pidas traducir. Guía: <code>docs/DEEPL.md</code></div>
     </section>
 
-    <section class="controls">
-      <div class="row" id="modelRow">
-        <select id="model" aria-label="Modelo"></select>
-        <button id="load">Cargar modelo</button>
-        <div id="progress" class="progress" hidden><div></div></div>
-      </div>
-      <div class="row">
-        <button id="srcTab" class="primary" disabled title="Capturar el audio de la pestaña de la llamada">🎧 Llamada</button>
-        <button id="srcMic" disabled title="Usar el micrófono">🎤 Mic</button>
-        <label class="btn" id="srcFileLabel" aria-disabled="true" title="Transcribir un archivo de audio de práctica">📁 Práctica<input id="srcFile" type="file" accept="audio/*,video/*" disabled hidden /></label>
-        <label class="small muted" title="Transcribe el archivo sin reproducirlo por los parlantes (más rápido)"><input id="silent" type="checkbox" checked /> 🔇</label>
-        <button id="stop" disabled title="Detener">⏹</button>
-        <span class="spacer"></span>
-        <button id="copy" title="Copia toda la transcripción al portapapeles">📋 Copiar todo</button>
-        <button id="clear" class="danger" title="Borra la transcripción de esta página">🗑 Borrar</button>
-      </div>
-      <div class="row meter-row">
-        <div class="meter" aria-hidden="true"><div id="level"></div></div>
-        <span id="activity" class="muted small">Inactivo</span>
-        <span class="spacer"></span>
-        <label class="muted small" title="Silencio necesario para cerrar una frase">Pausa
-          <input id="silence" type="range" min="400" max="1200" step="50" value="650" />
-          <output id="silenceOut">0.65 s</output>
+    <section class="toolbar">
+      <div id="idleControls" class="group">
+        <button id="srcTab" class="primary" disabled title="Capturar el audio de la pestaña de la llamada">
+          <span data-icon="call"></span>Capturar llamada
+        </button>
+        <button id="srcMic" disabled title="Usar el micrófono"><span data-icon="mic"></span>Micrófono</button>
+        <label class="btn" id="srcFileLabel" aria-disabled="true" title="Transcribir un archivo de audio de práctica, sin reproducirlo">
+          <span data-icon="file"></span>Archivo<input id="srcFile" type="file" accept="audio/*,video/*" disabled hidden />
         </label>
-        <button id="modelToggle" class="icon" title="Cambiar de modelo">⚙ Modelo</button>
+        <button id="retry" hidden>Reintentar</button>
       </div>
+      <div id="liveControls" class="group" hidden>
+        <div class="meter" aria-hidden="true"><div id="level"></div></div>
+        <button id="stop" class="danger" title="Detener la captura"><span data-icon="stop"></span>Detener</button>
+      </div>
+      <span id="activity" class="activity"></span>
+      <span class="spacer"></span>
+      <button id="copy" class="ghost" title="Copia toda la transcripción al portapapeles">
+        <span data-icon="copy"></span><span class="lbl">Copiar todo</span>
+      </button>
+      <button id="clear" class="ghost danger" title="Borra la transcripción de esta página">
+        <span data-icon="trash"></span><span class="lbl">Borrar</span>
+      </button>
     </section>
 
     <main class="layout">
       <section class="transcript-wrap">
         <ol id="transcript" class="transcript" aria-live="polite"></ol>
         <p id="empty" class="empty">
-          1. Carga el modelo (la primera vez se descarga; luego queda en el navegador).<br />
-          2. Pulsa <b>Audio de la llamada</b>, elige la pestaña de la llamada y marca <b>Compartir audio de la pestaña</b>.<br />
+          Abre la llamada en otra pestaña, pulsa <b>Capturar llamada</b> y elige esa pestaña con la opción
+          <b>Compartir audio de la pestaña</b>.<br />
           Para practicar, usa el micrófono o un archivo de audio.
         </p>
         <button id="toBottom" class="to-bottom" hidden>↓ Ir a lo último</button>
@@ -79,8 +80,8 @@
       </aside>
     </main>
 
-    <footer id="foot" class="foot muted small">
-      🔒 Todo se procesa en este computador. No se guarda nada: al cerrar la pestaña o pulsar "Borrar todo", desaparece.
+    <footer id="foot" class="foot">
+      Todo se procesa en este computador. No se guarda nada: se borra al cerrar la pestaña o pulsar Borrar.
     </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -14,15 +14,15 @@ import {
   type Lang,
   type Settings,
 } from './translate/client.ts';
-import { MODELS } from './asr/whisper.ts';
+import { icon, mountIcons } from './ui/icons.ts';
 import type { WorkerIn, WorkerOut } from './asr/worker.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const ui = {
   status: $('status'),
-  model: $<HTMLSelectElement>('model'),
-  load: $<HTMLButtonElement>('load'),
-  progress: $('progress'),
+  retry: $<HTMLButtonElement>('retry'),
+  idleControls: $('idleControls'),
+  liveControls: $('liveControls'),
   srcTab: $<HTMLButtonElement>('srcTab'),
   srcMic: $<HTMLButtonElement>('srcMic'),
   srcFile: $<HTMLInputElement>('srcFile'),
@@ -30,20 +30,33 @@ const ui = {
   stop: $<HTMLButtonElement>('stop'),
   clear: $<HTMLButtonElement>('clear'),
   copy: $<HTMLButtonElement>('copy'),
-  silent: $<HTMLInputElement>('silent'),
   level: $('level'),
   activity: $('activity'),
-  silence: $<HTMLInputElement>('silence'),
-  silenceOut: $<HTMLOutputElement>('silenceOut'),
   transcript: $<HTMLOListElement>('transcript'),
   empty: $('empty'),
   toBottom: $<HTMLButtonElement>('toBottom'),
   facts: $<HTMLUListElement>('facts'),
   questions: $<HTMLUListElement>('questions'),
 };
+mountIcons();
+
+const setLabel = (btn: HTMLElement, text: string) => (btn.querySelector<HTMLElement>('.lbl')!.textContent = text);
+
+/** Changes a toolbar button's text for a moment (the label is hidden in narrow windows unless 'armed'). */
+function flashLabel(btn: HTMLElement, text: string, ms = 1500) {
+  const lbl = btn.querySelector<HTMLElement>('.lbl')!;
+  const prev = lbl.textContent;
+  lbl.textContent = text;
+  btn.classList.add('armed');
+  setTimeout(() => {
+    lbl.textContent = prev;
+    btn.classList.remove('armed');
+  }, ms);
+}
 
 // ---------- Model ----------
-for (const [key, m] of Object.entries(MODELS)) ui.model.add(new Option(m.label, key, key === 'small', key === 'small'));
+// Always Small: measured as the best balance of speed and accuracy on the target GPU.
+const MODEL_KEY = 'small';
 
 const worker = new Worker(new URL('./asr/worker.ts', import.meta.url), { type: 'module' });
 const post = (m: WorkerIn, transfer: Transferable[] = []) => worker.postMessage(m, transfer);
@@ -60,22 +73,28 @@ function setSourcesEnabled(on: boolean) {
   ui.srcFileLabel.setAttribute('aria-disabled', String(!on));
 }
 
-$('modelToggle').onclick = () => ($('modelRow').hidden = !$('modelRow').hidden);
+/** Idle: show the capture buttons. Capturing: show the level meter and Detener. */
+function syncControls() {
+  ui.idleControls.hidden = capture.active;
+  ui.liveControls.hidden = !capture.active;
+  setSourcesEnabled(ready && !capture.active);
+}
 
-ui.load.onclick = () => {
+function loadModel() {
   ready = false;
   fileProgress.clear();
   setSourcesEnabled(false);
-  ui.load.disabled = ui.model.disabled = true;
-  ui.progress.hidden = false;
-  setStatus('Descargando modelo…');
+  ui.retry.hidden = true;
+  ui.status.title = '';
+  setStatus('Preparando modelo…');
   // Dev-only benchmarking: ?enc=fp16&dec=q4 overrides the weight precision.
   const q = new URLSearchParams(location.search);
   const dtype: Record<string, string> = {};
   if (import.meta.env.DEV && q.get('enc')) dtype.encoder_model = q.get('enc')!;
   if (import.meta.env.DEV && q.get('dec')) dtype.decoder_model_merged = q.get('dec')!;
-  post({ type: 'load', modelKey: ui.model.value, dtype });
-};
+  post({ type: 'load', modelKey: MODEL_KEY, dtype });
+}
+ui.retry.onclick = loadModel;
 
 // ---------- Transcript state (memory only) ----------
 interface Pending {
@@ -202,7 +221,7 @@ function onResult(r: Extract<WorkerOut, { type: 'result' }>) {
     return;
   }
   const latency = Math.round(performance.now() - p.emittedAt);
-  const role = r.lang === 'en' ? 'EN · proveedor' : 'ES · paciente';
+  const role = r.lang === 'en' ? 'Proveedor · EN' : 'Paciente · ES';
   const filler = isFiller(r.text);
   p.li.className = `utt ${r.lang}${filler ? ' filler' : ''}${r.lowConfidence && !filler ? ' doubtful' : ''}`;
   const meta = p.li.querySelector('.meta')!;
@@ -216,12 +235,12 @@ function onResult(r: Extract<WorkerOut, { type: 'result' }>) {
   meta.append(tag, time, lat);
   const flag = (textContent: string, title: string) =>
     meta.append(Object.assign(document.createElement('span'), { className: 'flag', textContent, title }));
-  if (r.langFixed) flag('↺ idioma', 'Whisper dudó del idioma; se corrigió según las palabras escritas');
-  else if (r.langConfidence < 0.7) flag('⚠ idioma dudoso', `Confianza del idioma: ${Math.round(r.langConfidence * 100)} %`);
-  if (r.lowConfidence && !filler) flag('⚠ texto dudoso', 'El modelo no está seguro de estas palabras: verifica antes de usarlas');
-  if (r.looped) flag('🔁 repetición recortada', 'El modelo repitió una frase varias veces; se dejó una sola vez');
+  if (r.langFixed) flag('idioma corregido', 'Whisper dudó del idioma; se corrigió según las palabras escritas');
+  else if (r.langConfidence < 0.7) flag('idioma dudoso', `Confianza del idioma: ${Math.round(r.langConfidence * 100)} %`);
+  if (r.lowConfidence && !filler) flag('texto dudoso', 'El modelo no está seguro de estas palabras: verifica antes de usarlas');
+  if (r.looped) flag('repetición recortada', 'El modelo repitió una frase varias veces; se dejó una sola vez');
   const q = !filler && isQuestion(r.text);
-  if (q) meta.append(Object.assign(document.createElement('span'), { textContent: '❓ pregunta' }));
+  if (q) meta.append(Object.assign(document.createElement('span'), { textContent: 'pregunta' }));
   meta.append(copyButtons());
 
   lines.push({ id: r.id, time: p.clock, lang: r.lang.toUpperCase(), text: r.text });
@@ -243,20 +262,12 @@ worker.onmessage = (e: MessageEvent<WorkerOut>) => {
     let loaded = 0;
     let total = 0;
     fileProgress.forEach((f) => ((loaded += f.loaded), (total += f.total)));
-    (ui.progress.firstElementChild as HTMLElement).style.width = `${(100 * loaded) / total}%`;
-    setStatus(`Descargando modelo… ${Math.round(total / 1e6)} MB`);
+    setStatus(`Preparando modelo · ${Math.min(99, Math.floor((100 * loaded) / total))} %`);
   } else if (m.type === 'ready') {
     ready = true;
-    ui.progress.hidden = true;
-    ui.load.disabled = ui.model.disabled = false;
-    ui.load.textContent = 'Cargar este modelo';
-    $('modelRow').hidden = true; // out of the way once loaded; ⚙ Modelo brings it back
-    setSourcesEnabled(!capture.active);
+    syncControls();
     const gpu = m.device === 'webgpu';
-    setStatus(
-      `Listo · ${ui.model.value} · ${gpu ? 'GPU' : 'sin GPU (lento)'} · ${(m.loadMs / 1000).toFixed(0)} s`,
-      gpu ? 'ok' : 'warn',
-    );
+    setStatus(gpu ? 'Listo' : 'Listo · sin GPU (lento)', gpu ? 'ok' : 'warn');
   } else if (m.type === 'result') {
     onResult(m);
   } else if (m.type === 'error') {
@@ -264,12 +275,12 @@ worker.onmessage = (e: MessageEvent<WorkerOut>) => {
       pending.get(m.id)?.li.remove();
       pending.delete(m.id);
       updateActivity();
+      setStatus(`Error: ${m.message}`, 'warn');
     } else {
-      ui.progress.hidden = true;
-      ui.load.disabled = ui.model.disabled = false;
-      $('modelRow').hidden = false;
+      ui.retry.hidden = false;
+      ui.status.title = m.message;
+      setStatus('No se pudo preparar el modelo', 'warn');
     }
-    setStatus(`Error: ${m.message}`, 'warn');
     console.error(m.message);
   }
 };
@@ -331,7 +342,7 @@ requestAnimationFrame(drawMeter);
 function updateActivity() {
   const n = pending.size;
   ui.activity.textContent = !capture.active
-    ? n ? `Procesando ${n}…` : 'Inactivo'
+    ? n ? `Procesando ${n}…` : ''
     : n > 1 ? `Escuchando · ${n} frases en cola` : 'Escuchando';
 }
 
@@ -341,12 +352,12 @@ async function startSource(kind: SourceKind, file?: File) {
     prevSegmentForced = false;
     lastCard = null;
     sourceKind = kind;
-    await capture.start(kind, file, { silent: ui.silent.checked });
-    setSourcesEnabled(false);
-    ui.stop.disabled = false;
+    await capture.start(kind, file, { silent: true });
+    syncControls();
     updateActivity();
   } catch (err) {
     await capture.stop();
+    syncControls();
     const msg = err instanceof Error ? err.message : String(err);
     // Cancelling Chrome's share dialog is not an error worth shouting about.
     if (!/Permission denied|NotAllowedError|AbortError/i.test(msg)) setStatus(msg, 'warn');
@@ -356,8 +367,7 @@ async function startSource(kind: SourceKind, file?: File) {
 async function stopSource() {
   await capture.stop();
   segmenter.flush();
-  ui.stop.disabled = true;
-  setSourcesEnabled(ready);
+  syncControls();
   updateActivity();
 }
 
@@ -371,26 +381,23 @@ ui.srcFile.onchange = () => {
 ui.stop.onclick = stopSource;
 capture.onEnded = stopSource;
 
-ui.silence.oninput = () => {
-  const ms = Number(ui.silence.value);
-  ui.silenceOut.textContent = `${(ms / 1000).toFixed(2)} s`;
-  segmenter.setOptions({ minSilenceMs: ms });
-};
-
 // ---------- Clear (two clicks, no dialogs) ----------
 let armTimer = 0;
 ui.clear.onclick = () => {
   if (!armTimer) {
-    ui.clear.textContent = '¿Seguro? Clic otra vez';
+    setLabel(ui.clear, '¿Seguro? Otro clic');
+    ui.clear.classList.add('armed');
     armTimer = window.setTimeout(() => {
       armTimer = 0;
-      ui.clear.textContent = '🗑 Borrar todo';
+      setLabel(ui.clear, 'Borrar');
+      ui.clear.classList.remove('armed');
     }, 3000);
     return;
   }
   clearTimeout(armTimer);
   armTimer = 0;
-  ui.clear.textContent = '🗑 Borrar todo';
+  setLabel(ui.clear, 'Borrar');
+  ui.clear.classList.remove('armed');
   pending.clear();
   lines.length = 0;
   lastCard = null;
@@ -414,46 +421,32 @@ $('fontDown').onclick = () => setFont(font - 2);
 ui.copy.onclick = async () => {
   const text = lines.map((l) => `[${l.time}] ${l.lang}: ${l.text}`).join('\n');
   if (!text) return;
-  try {
-    await navigator.clipboard.writeText(text);
-    ui.copy.textContent = '✓ Copiado';
-  } catch {
-    ui.copy.textContent = 'No se pudo copiar';
-  }
-  setTimeout(() => (ui.copy.textContent = '📋 Copiar texto'), 1500);
+  flashLabel(ui.copy, (await copyText(text)) ? 'Copiado' : 'No se pudo copiar');
 };
 
 // ---------- Copy a phrase, a turn, or a side-panel item ----------
 // Meant for pasting into DeepL: one click, plain text, nothing else.
 
+/** A small icon button on a card: `attr` picks the handler (data-copy or data-tr). */
+function actionButton(attr: 'copy' | 'tr', value: string, kind: 'copy' | 'translate', title: string, label?: string) {
+  const b = document.createElement('button');
+  b.className = 'copy-btn';
+  b.title = title;
+  b.dataset[attr] = value;
+  b.append(icon(kind));
+  if (label) b.append(label);
+  return b;
+}
+
 function copyButtons(): HTMLElement {
   const wrap = document.createElement('span');
   wrap.className = 'copy-actions';
-  const line = Object.assign(document.createElement('button'), {
-    className: 'copy-btn',
-    textContent: '📋',
-    title: 'Copiar esta frase',
-  });
-  line.dataset.copy = 'line';
-  const turn = Object.assign(document.createElement('button'), {
-    className: 'copy-btn',
-    textContent: '📋 turno',
-    title: 'Copiar todo el turno: las frases seguidas de la misma persona',
-  });
-  turn.dataset.copy = 'turn';
-  const tr = Object.assign(document.createElement('button'), {
-    className: 'copy-btn',
-    textContent: '🌐',
-    title: 'Traducir esta frase con DeepL',
-  });
-  tr.dataset.tr = 'line';
-  const trTurn = Object.assign(document.createElement('button'), {
-    className: 'copy-btn',
-    textContent: '🌐 turno',
-    title: 'Traducir todo el turno con DeepL',
-  });
-  trTurn.dataset.tr = 'turn';
-  wrap.append(line, turn, tr, trTurn);
+  wrap.append(
+    actionButton('copy', 'line', 'copy', 'Copiar esta frase'),
+    actionButton('copy', 'turn', 'copy', 'Copiar todo el turno: las frases seguidas de la misma persona', 'turno'),
+    actionButton('tr', 'line', 'translate', 'Traducir esta frase con DeepL'),
+    actionButton('tr', 'turn', 'translate', 'Traducir todo el turno con DeepL', 'turno'),
+  );
   return wrap;
 }
 
@@ -493,13 +486,13 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-function flashCopied(el: HTMLElement, label?: string) {
-  const prev = el.textContent;
+function flashCopied(el: HTMLElement, withLabel = false) {
+  const prev = el.innerHTML;
   el.classList.add('copied');
-  if (label !== undefined) el.textContent = label;
+  if (withLabel) el.replaceChildren(icon('check'), 'Copiado');
   setTimeout(() => {
     el.classList.remove('copied');
-    if (label !== undefined) el.textContent = prev;
+    if (withLabel) el.innerHTML = prev;
   }, 1200);
 }
 
@@ -519,7 +512,7 @@ ui.transcript.addEventListener('click', async (e) => {
       : btn.dataset.copy === 'tr'
         ? (btn.closest('.tr')?.querySelector<HTMLElement>('.tr-text')?.innerText.trim() ?? '')
         : cardText(li);
-  if (await copyText(text)) flashCopied(btn, '✓ copiado');
+  if (await copyText(text)) flashCopied(btn, true);
 });
 
 for (const list of [ui.facts, ui.questions]) {
@@ -531,7 +524,7 @@ for (const list of [ui.facts, ui.questions]) {
 }
 
 // ---------- DeepL (optional) ----------
-// Only the phrase (or turn) whose 🌐 you press is sent, via your private intermediary.
+// Only the phrase (or turn) you ask to translate is sent, via your private intermediary.
 
 const dl = {
   btn: $('deeplBtn'),
@@ -544,13 +537,13 @@ const dl = {
   msg: $('deeplMsg'),
   foot: $('foot'),
 };
-const FOOT_LOCAL = '🔒 Todo se procesa en este computador. No se guarda nada: al cerrar la pestaña o pulsar "Borrar todo", desaparece.';
+const FOOT_LOCAL = 'Todo se procesa en este computador. No se guarda nada: se borra al cerrar la pestaña o pulsar Borrar.';
 const FOOT_DEEPL =
-  '🔒 La transcripción se hace en este computador y no se guarda. Solo las frases en las que pulses 🌐 se envían a DeepL.';
+  'La transcripción se hace en este computador y no se guarda. Solo las frases que traduzcas se envían a DeepL.';
 
 let deepl: Settings = loadSettings();
 const refreshDeepl = () => {
-  dl.btn.textContent = isConfigured(deepl) ? '🌐 DeepL ✓' : '🌐 DeepL';
+  $('deeplDot').classList.toggle('on', isConfigured(deepl));
   dl.foot.textContent = isConfigured(deepl) ? FOOT_DEEPL : FOOT_LOCAL;
 };
 refreshDeepl();
@@ -613,16 +606,14 @@ async function translateCard(li: HTMLElement, wholeTurn: boolean) {
     const translated = await translate(deepl, text, targetFor(lang));
     out.className = 'tr';
     const body = Object.assign(document.createElement('span'), { className: 'tr-text', textContent: translated });
-    const copy = Object.assign(document.createElement('button'), {
-      className: 'copy-btn',
-      textContent: '📋',
-      title: 'Copiar la traducción',
-    });
-    copy.dataset.copy = 'tr';
-    out.replaceChildren(body, copy);
+    out.replaceChildren(body, actionButton('copy', 'tr', 'copy', 'Copiar la traducción'));
   } catch (err) {
     out.className = 'tr error';
     out.textContent = err instanceof Error ? err.message : String(err);
   }
   scrollIfNeeded();
 }
+
+// ---------- Start ----------
+syncControls();
+loadModel();
