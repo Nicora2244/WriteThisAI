@@ -30,6 +30,7 @@ import { initDock } from './ui/dock.ts';
 import { Coach } from './coach/engine.ts';
 import { initAvisos } from './coach/view.ts';
 import { RULE_SECTION } from './coach/sections.ts';
+import { RULE_NODE } from './ruta/graph.ts';
 import { setProfile } from './profile.ts';
 import { Learner } from './learn/learner.ts';
 import { initImprove } from './ui/improve.ts';
@@ -95,6 +96,7 @@ const avisos = initAvisos({
   onChange: () => {
     const ids = [...new Set(coach.active().reverse().map((a) => RULE_SECTION[a.ruleId]).filter((x): x is string => !!x))].slice(0, 3);
     dock.setSuggested(ids);
+    dock.setRutaSuggested([...new Set(coach.active().reverse().map((a) => RULE_NODE[a.ruleId]).filter((x): x is string => !!x))].slice(0, 3));
   },
 });
 setInterval(() => {
@@ -106,6 +108,7 @@ setInterval(() => {
   avisos.paintTimers();
 }, 1000);
 function resetCoach() {
+  dock.rutaReset();
   coach.reset();
   avisos.clear();
   lastEndMs = 0;
@@ -890,7 +893,7 @@ if (demo) {
   feed('en', "I'm going to prescribe amoxicillin. Hold on a second, I'll be right back.", 72000);
   feed('en', 'The last name is Hernandez.', 80000);
   const tab = new URLSearchParams(location.search).get('tab');
-  if (tab === 'notes' || tab === 'manual' || tab === 'data' || tab === 'improve') dock.show(tab);
+  if (tab === 'notes' || tab === 'ruta' || tab === 'manual' || tab === 'data' || tab === 'improve') dock.show(tab);
   const secParam = new URLSearchParams(location.search).get('sec');
   if (secParam) dock.showManual(secParam);
   const palParam = new URLSearchParams(location.search).get('pal');
@@ -900,6 +903,7 @@ if (demo) {
     setProfile({ name: meParam.split(',')[0] ?? '', id: meParam.split(',')[1] ?? '' });
     dock.setPack(pack);
   }
+  for (const id of (new URLSearchParams(location.search).get('path') ?? '').split(',').filter(Boolean)) dock.rutaGoto(id);
   const itemParam = new URLSearchParams(location.search).get('item');
   if (itemParam) dock.showManualItem(itemParam);
   };

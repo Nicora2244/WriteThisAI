@@ -6,10 +6,11 @@
 import { icon } from './icons.ts';
 import { copyText, flashCopied } from './clipboard.ts';
 import { initManual } from './manual.ts';
+import { initRuta } from './ruta.ts';
 import { clearPack, savePack } from '../knowledge/store.ts';
 import { MAX_PACK_BYTES, validatePack, type KnowledgePack } from '../knowledge/pack.ts';
 
-export type Tab = 'notes' | 'manual' | 'data' | 'improve';
+export type Tab = 'notes' | 'ruta' | 'manual' | 'data' | 'improve';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -21,6 +22,12 @@ export interface Dock {
   clearNotes(): void;
   setDataCount(n: number): void;
   show(tab: Tab): void;
+  /** Route nodes to offer as shortcuts. */
+  setRutaSuggested(ids: string[]): void;
+  /** Moves the route to a node. */
+  rutaGoto(id: string): void;
+  /** Starts the route again (new call). */
+  rutaReset(): void;
   /** Sections the manual shows first on its home screen. */
   setSuggested(ids: string[]): void;
   /** Opens the Manual tab on a section (id from the knowledge file). */
@@ -59,7 +66,7 @@ export function initDock(onPackChange: (pack: KnowledgePack | null) => void = ()
   grow.onclick = () => {
     const on = side.classList.toggle('expanded');
     grow.setAttribute('aria-pressed', String(on));
-    grow.textContent = on ? 'Reducir' : 'Ampliar';
+    grow.title = on ? 'Reducir esta columna' : 'Ampliar esta columna';
   };
   // Esc steps back inside the manual.
   document.addEventListener('keydown', (e) => {
@@ -113,6 +120,11 @@ export function initDock(onPackChange: (pack: KnowledgePack | null) => void = ()
 
   // ---------- Manual (drill-down, see manual.ts) ----------
   const manual = initManual();
+  const rutaTab = tabs.find((t) => t.dataset.tab === 'ruta');
+  const ruta = initRuta({
+    insertNote: (t) => insert(t),
+    onSuggestions: (n) => rutaTab?.classList.toggle('has-sug', n > 0),
+  });
 
   // ---------- Importing the pack ----------
   function packMessage(text: string, isError = false) {
@@ -157,6 +169,7 @@ export function initDock(onPackChange: (pack: KnowledgePack | null) => void = ()
         $('packInfo').textContent = `${p.name} · ${p.scripts.length} frases, ${p.manual.length} apartados, ${p.glossary.length} términos, ${p.acronyms.length} siglas.`;
       }
       manual.setPack(p);
+      ruta.setPack(p);
       renderQuickNotes();
     },
     insertNote(text) {
@@ -173,6 +186,9 @@ export function initDock(onPackChange: (pack: KnowledgePack | null) => void = ()
     },
     show: (tab) => select(tab),
     setSuggested: (ids) => manual.setSuggested(ids),
+    setRutaSuggested: (ids) => ruta.setSuggested(ids),
+    rutaReset: () => ruta.reset(),
+    rutaGoto: (id) => ruta.goto(id),
     showManualItem(id) {
       select('manual');
       manual.openItem(id);

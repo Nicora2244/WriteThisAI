@@ -99,6 +99,33 @@ const SCRIPT_TABLE = [
   ['help-turns-provider', 'ayuda', 'Turnos de habla · al proveedor', 'en', 'I would like to ask if we could take turns when speaking'],
   ['audio-patient', 'audio', 'Audio · al paciente', 'es', 'El intérprete pide una repetición.'],
   ['audio-provider', 'audio', 'Audio · al proveedor', 'en', 'This is the interpreter speaking. I\'m sorry, just to remind you that the audio is cutting off'],
+  // Used by the call route (Ruta tab).
+  ['intro-provider', 'presentacion', 'Presentación · al proveedor', 'en', 'Hello. Thank you for calling. My name is'],
+  ['intro-ask-present', 'presentacion', '¿Está el paciente presente? · al proveedor', 'en', 'May I introduce myself to the other party'],
+  ['intro-recommended', 'presentacion', 'Turnos y frases cortas · al proveedor', 'en', 'Please address each other directly'],
+  ['intro-patient', 'presentacion', 'Presentación · al paciente', 'es', 'Hola, mi nombre es'],
+  ['help-repeat-provider-pre', 'ayuda', 'Repetición · primero al paciente', 'es', 'El intérprete pedirá repetición.'],
+  ['help-repeat-provider', 'ayuda', 'Repetición · luego al proveedor', 'en', 'This is the interpreter, could you please repeat'],
+  ['help-repeat-patient-pre', 'ayuda', 'Repetición · primero al proveedor', 'en', 'The interpreter will request repetition.'],
+  ['help-repeat-patient', 'ayuda', 'Repetición · luego al paciente', 'es', 'Este es el intérprete, ¿me puede repetir'],
+  ['help-clarify-provider-pre', 'ayuda', 'Aclaración · primero al paciente', 'es', 'El intérprete va a aclarar un término.'],
+  ['help-clarify-provider', 'ayuda', 'Aclaración · luego al proveedor', 'en', 'This is the interpreter, could you please clarify what you mean by'],
+  ['help-clarify-patient-pre', 'ayuda', 'Aclaración · primero al proveedor', 'en', 'The interpreter will request clarification.'],
+  ['help-clarify-patient', 'ayuda', 'Aclaración · luego al paciente', 'es', 'Este es el intérprete, ¿me puede aclarar a qué se refiere con'],
+  ['help-verify-provider-pre', 'ayuda', 'Verificar · primero al paciente', 'es', 'El intérprete verificará.'],
+  ['help-verify-provider', 'ayuda', 'Verificar · luego al proveedor', 'en', 'This is the interpreter, just to verify'],
+  ['help-verify-patient-pre', 'ayuda', 'Verificar · primero al proveedor', 'en', 'The interpreter will verify.'],
+  ['help-verify-patient', 'ayuda', 'Verificar · luego al paciente', 'es', 'Este es el intérprete, solo para verificar'],
+  ['help-lookup-patient', 'ayuda', 'Buscar un término · al paciente', 'es', 'El intérprete necesita un momento para buscar un término.'],
+  ['help-lookup-provider', 'ayuda', 'Buscar un término · al proveedor', 'en', 'The interpreter needs a moment to look up a term.'],
+  ['hold-end-patient', 'hold', 'Se acabó la espera · al paciente', 'es', 'Este es el intérprete hablando, mi tiempo de espera ha terminado'],
+  ['dialout-verify', 'dialout', 'Dial-out · verificar quién contesta', 'es', 'Buenos días, ¿estoy hablando con'],
+  ['dialout-intro-es', 'dialout', 'Dial-out · presentarte a la persona', 'es', 'Mi nombre es [nombre] y soy su intérprete de inglés'],
+  ['dialout-ready-provider', 'dialout', 'Dial-out · avisar al proveedor', 'en', 'This is the interpreter speaking. We have'],
+  ['dialout-other-person', 'dialout', 'Dial-out · contestó otra persona', 'es', 'Un momento, por favor.'],
+  ['dialout-voicemail-es', 'dialout', 'Dial-out · mensaje en la contestadora', 'es', 'y soy intérprete de inglés. [mensaje en primera persona]'],
+  ['dialout-no-answer', 'dialout', 'Dial-out · no contestó', 'en', "This is the interpreter speaking. The person didn't answer the call"],
+  ['dialout-more', 'dialout', 'Dial-out · ¿más interpretación?', 'en', 'This is the interpreter speaking. Do you require further interpretation?'],
   // Not in the manual page: the exact wording comes from the library (module on direct speech).
   ['direct-speech', 'ayuda', 'Hablar directo · al proveedor', 'en', null, "This is the interpreter speaking. I just want to remind you that you can speak directly to your patient. I'm interpreting everything in first person."],
 ];
@@ -210,12 +237,22 @@ for (const g of glossary) {
 // Check: every id the coach asks for exists in the pack
 // ---------------------------------------------------------------------------------------------
 const rulesSrc = read(resolve(dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../src/coach/rules.ts'));
-const asked = [...rulesSrc.matchAll(/type: '(script|note)', id: '([^']+)'/g)].map((m) => [m[1], m[2]]);
+const { NODES } = await import(new URL('../src/ruta/graph.ts', import.meta.url).href);
+const fromGraph = NODES.flatMap((n) => (n.sections ?? []).flatMap((sec) => sec.actions.map((x) => [x.type, x.id])));
+const asked = [...[...rulesSrc.matchAll(/type: '(script|note)', id: '([^']+)'/g)].map((m) => [m[1], m[2]]), ...fromGraph];
 const have = { script: new Set(scripts.map((s) => s.id)), note: new Set(notes.map((n) => n.id)) };
 const missing = asked.filter(([t, id]) => !have[t].has(id));
 if (missing.length) {
   console.error('Faltan en el archivo estos textos que el coach pide:\n' + missing.map(([t, id]) => `  ${t} ${id}`).join('\n'));
   process.exit(1);
+}
+
+// Step lists of the call route (protocol details): read from a private file, never from the repository.
+let flowSteps = {};
+try {
+  flowSteps = JSON.parse(read(resolve(dirname(outPath), 'flow-steps.json')));
+} catch {
+  console.warn('Aviso: no hay private/flow-steps.json; la ruta no mostrará listas de pasos.');
 }
 
 const pack = {
@@ -229,6 +266,7 @@ const pack = {
   acronyms,
   sections: [...sections, ...libSections],
   manual: [...items, ...libItems],
+  flowSteps,
 };
 
 mkdirSync(dirname(outPath), { recursive: true });

@@ -57,6 +57,8 @@ export interface KnowledgePack {
   acronyms: PackAcronym[];
   sections: PackSection[];
   manual: PackItem[];
+  /** Step lists of the call route, by node id (protocol details live here, not in the code). */
+  flowSteps?: Record<string, string[]>;
 }
 
 export const PACK_FORMAT = 'writethisai-knowledge';
@@ -74,6 +76,13 @@ function list<T>(x: unknown, what: string, ok: (o: Record<string, unknown>) => b
   return x as T[];
 }
 
+function steps(x: unknown): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  if (!isObj(x)) return out;
+  for (const [k, v] of Object.entries(x)) if (Array.isArray(v)) out[k] = v.filter(str) as string[];
+  return out;
+}
+
 /** Checks the shape of an imported file. Throws an Error with a message meant for the user. */
 export function validatePack(x: unknown): KnowledgePack {
   if (!isObj(x) || x.format !== PACK_FORMAT) throw new Error('Este archivo no es un archivo de conocimiento de WriteThisAI.');
@@ -89,6 +98,7 @@ export function validatePack(x: unknown): KnowledgePack {
     glossary: list<PackTerm>(x.glossary, 'glossary', (o) => str(o.en) && str(o.es)),
     acronyms: list<PackAcronym>(x.acronyms, 'acronyms', (o) => str(o.abbr) && str(o.en) && str(o.es)),
     sections: list<PackSection>(x.sections, 'sections', (o) => str(o.id) && str(o.title)),
+    flowSteps: steps(x.flowSteps),
     manual: list<PackItem>(x.manual, 'manual', (o) => str(o.id) && str(o.section) && str(o.title) && str(o.tags) && str(o.html)),
   };
 }

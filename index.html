@@ -84,12 +84,13 @@
         <div class="tabs" role="tablist">
           <div class="tabseg">
           <button class="tab" role="tab" aria-selected="false" data-tab="notes">Notas</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="ruta">Ruta</button>
           <button class="tab" role="tab" aria-selected="false" data-tab="manual">Manual</button>
           <button class="tab" role="tab" aria-selected="false" data-tab="data">Datos <span id="dataCount" class="n" hidden>0</span></button>
           <button class="tab" role="tab" aria-selected="false" data-tab="improve">Mejoras</button>
         </div>
           <span class="spacer"></span>
-          <button id="sideGrow" class="ghost" aria-pressed="false" title="Hace más ancha esta columna para leer con comodidad">Ampliar</button>
+          <button id="sideGrow" class="ghost" aria-pressed="false" title="Ampliar o reducir esta columna" aria-label="Ampliar o reducir esta columna">⤢</button>
         </div>
         <div class="panels">
           <div class="panel" data-panel="notes" hidden>
@@ -100,6 +101,10 @@
             </div>
             <p class="sugg-h">Notas rápidas para Martti</p>
             <div id="quickNotes" class="sugg"></div>
+          </div>
+
+          <div class="panel" data-panel="ruta" hidden>
+            <div id="rutaView" class="mview"></div>
           </div>
 
           <div class="panel" data-panel="manual" hidden>

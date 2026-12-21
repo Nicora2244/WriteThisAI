@@ -533,3 +533,41 @@ button.primary:hover:not(:disabled) { background: var(--cta-bg); border-color: t
 .imp-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--raised) 60%, transparent); }
 .imp-tile small { color: var(--muted); font-size: 11px; font-weight: 600; }
 .imp-tile b { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ---------- Ruta: mapa de la llamada ---------- */
+.tab.has-sug::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: var(--es); box-shadow: 0 0 8px var(--es); vertical-align: middle; }
+.tabs #sideGrow { font-size: 16px; padding: 0 8px; }
+.ruta-bar { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; }
+.ruta-bar .back { height: 32px; }
+.ruta-bar .back:disabled { opacity: 0.4; }
+.ruta-sug { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; padding: 9px 11px; border: 1px solid transparent; border-radius: 12px;
+  background: linear-gradient(color-mix(in srgb, var(--panel) 90%, var(--primary)), color-mix(in srgb, var(--panel) 90%, var(--primary))) padding-box, var(--grad) border-box; }
+.ruta-sug b { margin-right: 4px; font-size: 11.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--primary); }
+.ruta-sug .chip { border-color: var(--primary); }
+
+.flow { position: relative; display: flex; flex-direction: column; }
+.flow-step { position: relative; display: flex; gap: 12px; padding-bottom: 12px; }
+.flow-step::before { content: ''; position: absolute; left: 6px; top: 16px; bottom: -2px; width: 2px; background: linear-gradient(var(--primary), color-mix(in srgb, var(--primary) 25%, transparent)); border-radius: 1px; }
+.flow-step.next:last-child::before, .flow-step.current:last-child::before { display: none; }
+.flow-dot { flex: none; width: 14px; height: 14px; margin-top: 4px; border-radius: 50%; background: var(--grad); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent); z-index: 1; }
+.flow-dot.hollow { background: var(--panel); border: 2px solid var(--primary); box-shadow: none; }
+.flow-step.past .flow-dot { background: var(--muted); box-shadow: none; opacity: 0.7; }
+.flow-chip { height: 24px; max-width: 100%; padding: 0 10px; overflow: hidden; border: 1px solid var(--border); border-radius: 999px; background: color-mix(in srgb, var(--raised) 60%, transparent); color: var(--muted); font-size: 12.5px; text-overflow: ellipsis; }
+.flow-chip:hover:not(:disabled) { color: var(--text); border-color: var(--primary); }
+.flow-more { margin: 0 0 8px 26px; color: var(--muted); font-size: 12px; }
+.flow-step > :last-child { flex: 1; min-width: 0; }
+.flow-card { padding: 13px 14px 6px; border: 1px solid transparent; border-radius: 14px;
+  background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--grad) border-box; box-shadow: 0 14px 36px -22px var(--glow); }
+.flow-card h3 { margin: 0 0 2px; font-size: 19px; letter-spacing: -0.01em; }
+.flow-card p { margin: 0 0 8px; }
+.flow-steps { margin: 6px 0 10px; padding: 0; list-style: none; counter-reset: s; }
+.flow-steps li { position: relative; margin: 0 0 6px; padding: 7px 10px 7px 34px; border-radius: 10px; background: color-mix(in srgb, var(--raised) 60%, transparent); font-size: 14px; line-height: 1.45; cursor: pointer; counter-increment: s; }
+.flow-steps li::before { content: counter(s); position: absolute; left: 9px; top: 7px; width: 18px; height: 18px; border-radius: 50%; background: var(--soft); color: var(--primary); font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
+.flow-steps li.done { opacity: 0.5; text-decoration: line-through; }
+.flow-steps li.done::before { content: '✓'; background: var(--es-soft); color: var(--es); }
+.flow-next .sugg-h { margin-top: 2px; }
+.ruta-return { width: 100%; height: 40px; margin-top: 4px; justify-content: center; border-style: dashed; color: var(--muted); }
+.tabseg { gap: 0; padding: 2px; flex: 0 1 auto; min-width: 0; }
+.tabseg .tab { padding: 0 8px; font-size: 13px; }
+.tabs { gap: 6px; }
+@media (max-width: 520px) { .tabseg .tab { padding: 0 6px; font-size: 12.5px; } }
