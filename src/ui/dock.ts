@@ -9,7 +9,7 @@ import { initManual } from './manual.ts';
 import { clearPack, savePack } from '../knowledge/store.ts';
 import { MAX_PACK_BYTES, validatePack, type KnowledgePack } from '../knowledge/pack.ts';
 
-export type Tab = 'notes' | 'manual' | 'data';
+export type Tab = 'notes' | 'manual' | 'data' | 'improve';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 

@@ -35,6 +35,8 @@ export interface AvisosDeps {
   openManual?: (sec: string) => void;
   /** The list of active advisories changed. */
   onChange?: () => void;
+  /** The user opened or closed an advisory (counted, never the text). */
+  onUse?: (ruleId: string, what: 'opened' | 'dismissed') => void;
 }
 
 interface Resolved {
@@ -100,16 +102,23 @@ export function initAvisos(deps: AvisosDeps) {
     x.onclick = (e) => {
       e.stopPropagation();
       coach.dismiss(a.id);
+      deps.onUse?.(a.ruleId, 'dismissed');
       open.delete(a.id);
       rows.get(a.id)?.remove();
       rows.delete(a.id);
       deps.onChange?.();
     };
     row.append(kind, h, tm, x);
+    let counted = false;
     row.onclick = () => {
       const now = el.classList.toggle('open');
-      if (now) open.add(a.id);
-      else open.delete(a.id);
+      if (now) {
+        open.add(a.id);
+        if (!counted) {
+          counted = true;
+          deps.onUse?.(a.ruleId, 'opened');
+        }
+      } else open.delete(a.id);
     };
 
     const more = document.createElement('div');

@@ -31,6 +31,8 @@ import { Coach } from './coach/engine.ts';
 import { initAvisos } from './coach/view.ts';
 import { RULE_SECTION } from './coach/sections.ts';
 import { setProfile } from './profile.ts';
+import { Learner } from './learn/learner.ts';
+import { initImprove } from './ui/improve.ts';
 import { loadPack } from './knowledge/store.ts';
 import { validatePack, type KnowledgePack } from './knowledge/pack.ts';
 import type { WorkerIn, WorkerOut } from './asr/worker.ts';
@@ -63,10 +65,12 @@ initTheme($('paletteBtn'));
 let pack: KnowledgePack | null = null;
 const dock = initDock((p) => {
   pack = p;
+  learner.setPack(p);
 });
 void loadPack().then((p) => {
   if (p) {
     pack = p;
+    learner.setPack(p);
     dock.setPack(p);
   }
 });
@@ -76,6 +80,10 @@ void loadPack().then((p) => {
 let lastEndMs = 0;
 const coachNow = () => callElapsedMs() || lastEndMs;
 const coach = new Coach();
+// What the app learns from use: counts only, written when a capture ends (see learn/store.ts).
+const learner = new Learner();
+coach.tuning = learner.tuning;
+initImprove(learner);
 const avisos = initAvisos({
   host: $('avisos'),
   coach,
@@ -83,13 +91,18 @@ const avisos = initAvisos({
   now: coachNow,
   insertNote: (t) => dock.insertNote(t),
   openManual: (sec) => dock.showManual(sec),
+  onUse: (ruleId, what) => learner.used(ruleId, what),
   onChange: () => {
     const ids = [...new Set(coach.active().reverse().map((a) => RULE_SECTION[a.ruleId]).filter((x): x is string => !!x))].slice(0, 3);
     dock.setSuggested(ids);
   },
 });
 setInterval(() => {
-  if (callElapsedMs()) avisos.add(coach.tick(callElapsedMs()));
+  if (callElapsedMs()) {
+    const fresh = coach.tick(callElapsedMs());
+    fresh.forEach((a) => learner.fired(a.ruleId));
+    avisos.add(fresh);
+  }
   avisos.paintTimers();
 }, 1000);
 function resetCoach() {
@@ -340,6 +353,9 @@ function onResult(r: Extract<WorkerOut, { type: 'result' }>) {
     return;
   }
 
+  // Corrections the user taught the app (a wrong word that always comes out the same).
+  r = { ...r, text: learner.fixText(r.text, r.lang) };
+
   const res = turns.add({
     id: r.id,
     startMs: p.startMs,
@@ -392,21 +408,30 @@ function onResult(r: Extract<WorkerOut, { type: 'result' }>) {
   // The coach never gets to break the transcript: any failure there is only logged.
   try {
     lastEndMs = Math.max(lastEndMs, p.endMs);
-    avisos.add(
-      coach.feed(
-        {
-          text: seg.text,
-          lang: res.turn.lang,
-          turnId: res.turn.id,
-          startMs: seg.startMs,
-          endMs: seg.endMs,
-          turnMs: res.turn.endMs - res.turn.startMs,
-          lowConfidence: r.lowConfidence,
-          looped: r.looped,
-        },
-        coachNow(),
-      ),
+    learner.segment({
+      text: seg.text,
+      lang: res.turn.lang,
+      doubtful: r.lowConfidence,
+      looped: r.looped,
+      langFixed: r.langFixed,
+      latencyMs: Math.round(performance.now() - p.emittedAt),
+      audioMs: Math.max(0, seg.endMs - seg.startMs),
+    });
+    const fresh = coach.feed(
+      {
+        text: seg.text,
+        lang: res.turn.lang,
+        turnId: res.turn.id,
+        startMs: seg.startMs,
+        endMs: seg.endMs,
+        turnMs: res.turn.endMs - res.turn.startMs,
+        lowConfidence: r.lowConfidence,
+        looped: r.looped,
+      },
+      coachNow(),
     );
+    fresh.forEach((a) => learner.fired(a.ruleId));
+    avisos.add(fresh);
   } catch (err) {
     console.error('coach', err);
   }
@@ -554,6 +579,8 @@ async function stopSource() {
   segmenter.flush();
   syncControls();
   updateActivity();
+  // Late results of this capture still count; they are written with the next flush or on closing.
+  learner.flush();
 }
 
 ui.srcTab.onclick = () => startSource('tab');
@@ -583,6 +610,7 @@ ui.clear.onclick = () => {
   armTimer = 0;
   setLabel(ui.clear, 'Borrar');
   ui.clear.classList.remove('armed');
+  learner.flush();
   pending.clear();
   lines.length = 0;
   resetTurns();
@@ -595,6 +623,9 @@ ui.clear.onclick = () => {
   ui.empty.hidden = false;
   updateActivity();
 };
+
+// Closing the tab also writes the counts (never the call itself).
+window.addEventListener('pagehide', () => learner.flush());
 
 // ---------- Font size (not stored) ----------
 let font = 18;
@@ -681,9 +712,9 @@ const dl = {
   foot: $('foot'),
 };
 const FOOT_LOCAL =
-  'Todo se procesa en este computador. De la llamada no se guarda nada: se borra al cerrar la pestaña o pulsar Borrar. En este navegador solo se recuerdan tu apariencia y tus datos (nombre e ID).';
+  'Todo se procesa en este computador; de la llamada no se guarda nada. Solo se recuerdan en este navegador tu apariencia, tus datos y lo que aprende la app (conteos y tus notas).';
 const FOOT_DEEPL =
-  'La transcripción se hace en este computador y no se guarda. Solo las frases que traduzcas se envían a DeepL. En este navegador solo se recuerdan tu apariencia, tus datos (nombre e ID) y la conexión con DeepL.';
+  'La transcripción se hace en este computador y no se guarda; solo se envían a DeepL las frases que traduzcas. Se recuerdan tu apariencia, tus datos, lo que aprende la app (conteos y tus notas) y la conexión con DeepL.';
 
 let deepl: Settings = loadSettings();
 const refreshDeepl = () => {
@@ -859,7 +890,7 @@ if (demo) {
   feed('en', "I'm going to prescribe amoxicillin. Hold on a second, I'll be right back.", 72000);
   feed('en', 'The last name is Hernandez.', 80000);
   const tab = new URLSearchParams(location.search).get('tab');
-  if (tab === 'notes' || tab === 'manual' || tab === 'data') dock.show(tab);
+  if (tab === 'notes' || tab === 'manual' || tab === 'data' || tab === 'improve') dock.show(tab);
   const secParam = new URLSearchParams(location.search).get('sec');
   if (secParam) dock.showManual(secParam);
   const meParam = new URLSearchParams(location.search).get('me');
@@ -876,6 +907,7 @@ if (demo) {
     .then((j) => {
       if (!j) return;
       pack = validatePack(j);
+      learner.setPack(pack);
       dock.setPack(pack);
     })
     .catch(() => {})

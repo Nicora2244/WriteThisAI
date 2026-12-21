@@ -85,6 +85,7 @@
           <button class="tab" role="tab" aria-selected="false" data-tab="notes">Notas</button>
           <button class="tab" role="tab" aria-selected="false" data-tab="manual">Manual</button>
           <button class="tab" role="tab" aria-selected="false" data-tab="data">Datos <span id="dataCount" class="n" hidden>0</span></button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="improve">Mejoras</button>
           <span class="spacer"></span>
           <button id="sideGrow" class="ghost" aria-pressed="false" title="Hace más ancha esta columna para leer con comodidad">Ampliar</button>
         </div>
@@ -113,6 +114,10 @@
               <p class="small muted" id="packInfo" style="margin-top: 12px"></p>
               <button id="packRemove" class="chip">Quitar el archivo de este navegador</button>
             </div>
+          </div>
+
+          <div class="panel" data-panel="improve" hidden>
+            <div id="improveView" class="mview"></div>
           </div>
 
           <div class="panel" data-panel="data" hidden>

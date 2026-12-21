@@ -16,6 +16,15 @@ import type { Advisory, Hit, SegmentInput } from './types.ts';
 
 const MIN = 60_000;
 export const HOLD_LIMIT_MS = 10 * MIN;
+/** Advice about safety or privacy is never silenced or made rarer, whatever the user does. */
+export const PROTECTED_RULES = new Set(['allergy', 'allergy-conflict', 'violence', 'other-patient', 'addressed-to-interpreter', 'consent-witness', 'sight-translation', 'emergency']);
+
+/** What the app has learned about which advice the user finds useful. */
+export interface Tuning {
+  muted(ruleId: string): boolean;
+  scale(ruleId: string): number;
+}
+
 export const LONG_CALL_MS = [75 * MIN, 90 * MIN] as const;
 
 export class Coach {
@@ -25,6 +34,7 @@ export class Coach {
   private allergies: { allergen: string; family: string | null }[] = [];
   private longCallDone = new Set<number>();
   readonly list: Advisory[] = [];
+  tuning: Tuning = { muted: () => false, scale: () => 1 };
 
   /** Clears everything (a new call). */
   reset() {
@@ -118,9 +128,12 @@ export class Coach {
   private accept(hits: Hit[], nowMs: number): Advisory[] {
     const out: Advisory[] = [];
     for (const h of hits) {
+      const protectedRule = PROTECTED_RULES.has(h.ruleId);
+      if (!protectedRule && this.tuning.muted(h.ruleId)) continue;
       const k = `${h.ruleId}|${h.key ?? ''}`;
       const last = this.fired.get(k);
-      if (last !== undefined && (h.cooldownMs === undefined || nowMs - last < h.cooldownMs)) continue;
+      const cooldown = h.cooldownMs === undefined ? undefined : h.cooldownMs * (protectedRule ? 1 : this.tuning.scale(h.ruleId));
+      if (last !== undefined && (cooldown === undefined || nowMs - last < cooldown)) continue;
       this.fired.set(k, nowMs);
       const a: Advisory = {
         id: `a${++this.seq}`,
