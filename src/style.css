@@ -288,3 +288,6 @@ mark.alert { background: var(--danger-soft); color: var(--danger); font-weight: 
 }
 @media (hover: none) { .copy-actions { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.aviso.alert { border-color: var(--danger); }
+.aviso.alert .kind { background: var(--danger-soft); color: var(--danger); }
+.aviso.warn { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); }

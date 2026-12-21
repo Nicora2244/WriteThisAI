@@ -27,6 +27,8 @@ import { icon, mountIcons } from './ui/icons.ts';
 import { copyText, flashCopied } from './ui/clipboard.ts';
 import { initTheme } from './ui/theme.ts';
 import { initDock } from './ui/dock.ts';
+import { Coach } from './coach/engine.ts';
+import { initAvisos } from './coach/view.ts';
 import { loadPack } from './knowledge/store.ts';
 import type { KnowledgePack } from './knowledge/pack.ts';
 import type { WorkerIn, WorkerOut } from './asr/worker.ts';
@@ -66,6 +68,28 @@ void loadPack().then((p) => {
     dock.setPack(p);
   }
 });
+
+// ---------- Coach: suggestions heard in the call ----------
+// Time base: the call clock while capturing; otherwise the audio position of the last segment.
+let lastEndMs = 0;
+const coachNow = () => callElapsedMs() || lastEndMs;
+const coach = new Coach();
+const avisos = initAvisos({
+  host: $('avisos'),
+  coach,
+  getPack: () => pack,
+  now: coachNow,
+  insertNote: (t) => dock.insertNote(t),
+});
+setInterval(() => {
+  if (callElapsedMs()) avisos.add(coach.tick(callElapsedMs()));
+  avisos.paintTimers();
+}, 1000);
+function resetCoach() {
+  coach.reset();
+  avisos.clear();
+  lastEndMs = 0;
+}
 
 const setLabel = (btn: HTMLElement, text: string) => (btn.querySelector<HTMLElement>('.lbl')!.textContent = text);
 
@@ -357,6 +381,28 @@ function onResult(r: Extract<WorkerOut, { type: 'result' }>) {
   renderTurn(res.turn, li);
   refreshDataCount();
   scrollIfNeeded();
+
+  // The coach never gets to break the transcript: any failure there is only logged.
+  try {
+    lastEndMs = Math.max(lastEndMs, p.endMs);
+    avisos.add(
+      coach.feed(
+        {
+          text: seg.text,
+          lang: res.turn.lang,
+          turnId: res.turn.id,
+          startMs: seg.startMs,
+          endMs: seg.endMs,
+          turnMs: res.turn.endMs - res.turn.startMs,
+          lowConfidence: r.lowConfidence,
+          looped: r.looped,
+        },
+        coachNow(),
+      ),
+    );
+  } catch (err) {
+    console.error('coach', err);
+  }
 }
 
 worker.onmessage = (e: MessageEvent<WorkerOut>) => {
@@ -480,6 +526,7 @@ async function startSource(kind: SourceKind, file?: File) {
     segmenter.reset();
     prevSegmentForced = false;
     resetTurns(); // a new capture restarts the audio clock
+    resetCoach();
     sourceKind = kind;
     await capture.start(kind, file, { silent: true });
     startClock();
@@ -532,6 +579,7 @@ ui.clear.onclick = () => {
   pending.clear();
   lines.length = 0;
   resetTurns();
+  resetCoach();
   ui.transcript.replaceChildren();
   ui.facts.replaceChildren();
   ui.questions.replaceChildren();
@@ -798,6 +846,9 @@ if (demo) {
   feed('es', 'Este es el intérprete, voy a pedir una repetición.', 36000);
   feed('en', 'Do you smoke or drink alcohol, and have you ever been tested for tuberculosis?', 42000); // requested repeat
   feed('en', 'Um...', 60000, { text: 'Um...' }); // stand-alone hesitation
+  feed('es', 'Soy alérgica a la penicilina.', 66000);
+  feed('en', "I'm going to prescribe amoxicillin. Hold on a second, I'll be right back.", 72000);
+  feed('en', 'The last name is Hernandez.', 80000);
 }
 
 // ---------- Start ----------
