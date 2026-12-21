@@ -21,7 +21,14 @@ import {
   type Settings,
   type UsageSnapshot,
 } from './translate/client.ts';
+import '@fontsource-variable/manrope';
+import '@fontsource/jetbrains-mono/500.css';
 import { icon, mountIcons } from './ui/icons.ts';
+import { copyText, flashCopied } from './ui/clipboard.ts';
+import { initTheme } from './ui/theme.ts';
+import { initDock } from './ui/dock.ts';
+import { loadPack } from './knowledge/store.ts';
+import type { KnowledgePack } from './knowledge/pack.ts';
 import type { WorkerIn, WorkerOut } from './asr/worker.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -46,6 +53,19 @@ const ui = {
   questions: $<HTMLUListElement>('questions'),
 };
 mountIcons();
+initTheme($('paletteBtn'));
+
+// ---------- Knowledge pack (the user's own file, kept in this browser) ----------
+let pack: KnowledgePack | null = null;
+const dock = initDock((p) => {
+  pack = p;
+});
+void loadPack().then((p) => {
+  if (p) {
+    pack = p;
+    dock.setPack(p);
+  }
+});
 
 const setLabel = (btn: HTMLElement, text: string) => (btn.querySelector<HTMLElement>('.lbl')!.textContent = text);
 
@@ -273,6 +293,11 @@ function renderTurn(turn: Turn, li: HTMLLIElement) {
   if (tr) tr.classList.toggle('stale', tr.dataset.src !== text);
 }
 
+/** Number of key facts and questions heard (shown on the Datos tab). */
+function refreshDataCount() {
+  dock.setDataCount(ui.facts.children.length + ui.questions.children.length);
+}
+
 function onResult(r: Extract<WorkerOut, { type: 'result' }>) {
   const p = pending.get(r.id);
   if (!p) return; // cleared meanwhile
@@ -330,6 +355,7 @@ function onResult(r: Extract<WorkerOut, { type: 'result' }>) {
     p.li.remove();
   }
   renderTurn(res.turn, li);
+  refreshDataCount();
   scrollIfNeeded();
 }
 
@@ -362,6 +388,31 @@ worker.onmessage = (e: MessageEvent<WorkerOut>) => {
     console.error(m.message);
   }
 };
+
+// ---------- Call clock ----------
+let callStartedAt = 0;
+let clockTimer = 0;
+const mmss = (ms: number) => {
+  const t = Math.floor(ms / 1000);
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  return (h ? `${h}:${String(m).padStart(2, '0')}` : String(m).padStart(2, '0')) + `:${String(t % 60).padStart(2, '0')}`;
+};
+/** Milliseconds since the capture started (0 when not capturing). */
+const callElapsedMs = () => (callStartedAt ? Date.now() - callStartedAt : 0);
+function startClock() {
+  callStartedAt = Date.now();
+  $('callClock').hidden = false;
+  const tick = () => ($('callClockT').textContent = mmss(callElapsedMs()));
+  tick();
+  clearInterval(clockTimer);
+  clockTimer = window.setInterval(tick, 1000);
+}
+function stopClock() {
+  clearInterval(clockTimer);
+  callStartedAt = 0;
+  $('callClock').hidden = true;
+}
 
 // ---------- Audio -> segments ----------
 const capture = new AudioCapture();
@@ -431,6 +482,7 @@ async function startSource(kind: SourceKind, file?: File) {
     resetTurns(); // a new capture restarts the audio clock
     sourceKind = kind;
     await capture.start(kind, file, { silent: true });
+    startClock();
     syncControls();
     updateActivity();
   } catch (err) {
@@ -443,6 +495,7 @@ async function startSource(kind: SourceKind, file?: File) {
 }
 
 async function stopSource() {
+  stopClock();
   await capture.stop();
   segmenter.flush();
   syncControls();
@@ -482,6 +535,8 @@ ui.clear.onclick = () => {
   ui.transcript.replaceChildren();
   ui.facts.replaceChildren();
   ui.questions.replaceChildren();
+  dock.clearNotes();
+  refreshDataCount();
   ui.empty.hidden = false;
   updateActivity();
 };
@@ -530,33 +585,6 @@ const cardText = (li: Element) => (li.querySelector('.text') as HTMLElement | nu
 // Fillers ("Um…") don't break a turn: they belong to whoever is talking around them.
 const cardLang = (li: Element): string | null =>
   li.classList.contains('en') ? 'en' : li.classList.contains('es') ? 'es' : null;
-
-async function copyText(text: string): Promise<boolean> {
-  if (!text) return false;
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // Fallback for browsers that block the async clipboard API.
-    const ta = Object.assign(document.createElement('textarea'), { value: text });
-    ta.style.cssText = 'position:fixed;opacity:0';
-    document.body.append(ta);
-    ta.select();
-    const ok = document.execCommand('copy');
-    ta.remove();
-    return ok;
-  }
-}
-
-function flashCopied(el: HTMLElement, withLabel = false) {
-  const prev = el.innerHTML;
-  el.classList.add('copied');
-  if (withLabel) el.replaceChildren(icon('check'), 'Copiado');
-  setTimeout(() => {
-    el.classList.remove('copied');
-    if (withLabel) el.innerHTML = prev;
-  }, 1200);
-}
 
 ui.transcript.addEventListener('click', async (e) => {
   const trBtn = (e.target as Element).closest<HTMLButtonElement>('button[data-tr]');

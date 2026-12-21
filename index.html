@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-pal="midnight">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,12 +8,14 @@
   </head>
   <body>
     <header class="topbar">
-      <h1>WriteThisAI</h1>
+      <div class="brand"><span class="mark"></span><h1>WriteThisAI</h1></div>
       <span id="status" class="pill">Preparando modelo…</span>
+      <span id="callClock" class="clock hide-s" hidden><small>Llamada</small><span id="callClockT">00:00</span></span>
       <span class="spacer"></span>
       <button id="deeplBtn" class="ghost" title="Configurar la traducción con DeepL">
         <span id="deeplDot" class="dot"></span>DeepL<span id="deeplUse" class="use"></span>
       </button>
+      <button id="paletteBtn" class="ghost" title="Cambiar la apariencia"><span data-icon="palette"></span></button>
       <span class="group tight">
         <button id="fontDown" class="ghost compact" title="Letra más pequeña">A−</button>
         <button id="fontUp" class="ghost compact" title="Letra más grande">A+</button>
@@ -59,26 +61,66 @@
       <button id="copy" class="ghost" title="Copia toda la transcripción al portapapeles">
         <span data-icon="copy"></span><span class="lbl">Copiar todo</span>
       </button>
-      <button id="clear" class="ghost danger" title="Borra la transcripción de esta página">
+      <button id="clear" class="ghost danger" title="Borra la transcripción, las notas y los avisos de esta página">
         <span data-icon="trash"></span><span class="lbl">Borrar</span>
       </button>
     </section>
 
-    <main class="layout">
-      <section class="transcript-wrap">
-        <ol id="transcript" class="transcript" aria-live="polite"></ol>
-        <p id="empty" class="empty">
-          Abre la llamada en otra pestaña, pulsa <b>Capturar llamada</b> y elige esa pestaña con la opción
-          <b>Compartir audio de la pestaña</b>.<br />
-          Para practicar, usa el micrófono o un archivo de audio.
-        </p>
-        <button id="toBottom" class="to-bottom" hidden>↓ Ir a lo último</button>
-      </section>
-      <aside class="side">
-        <h2>Datos clave</h2>
-        <ul id="facts" class="facts"></ul>
-        <h2>Preguntas</h2>
-        <ul id="questions" class="facts"></ul>
+    <main class="body">
+      <div class="main">
+        <section id="avisos" class="avisos" aria-label="Avisos"></section>
+        <section class="transcript-wrap">
+          <ol id="transcript" class="transcript" aria-live="polite"></ol>
+          <p id="empty" class="empty">
+            Abre la llamada en otra pestaña, pulsa <b>Capturar llamada</b> y elige esa pestaña con la opción
+            <b>Compartir audio de la pestaña</b>.<br />
+            Para practicar, usa el micrófono o un archivo de audio.
+          </p>
+          <button id="toBottom" class="to-bottom" hidden>↓ Ir a lo último</button>
+        </section>
+      </div>
+
+      <aside id="side" class="side closed" aria-label="Notas, manual y datos">
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" aria-selected="false" data-tab="notes">Notas</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="manual">Manual</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="data">Datos <span id="dataCount" class="n" hidden>0</span></button>
+        </div>
+        <div class="panels">
+          <div class="panel" data-panel="notes" hidden>
+            <textarea id="pad" class="pad" spellcheck="false" placeholder="Escribe aquí lo que necesites anotar. Se borra al cerrar la pestaña o al pulsar Borrar."></textarea>
+            <div class="sugg" style="margin-top: 8px">
+              <button id="padCopy" class="chip"><span data-icon="copy"></span>Copiar todo</button>
+              <button id="padClear" class="chip">Limpiar</button>
+            </div>
+            <p class="sugg-h">Notas rápidas para Martti</p>
+            <div id="quickNotes" class="sugg"></div>
+          </div>
+
+          <div class="panel" data-panel="manual" hidden>
+            <div id="packBox" class="empty-note">
+              <b>Falta tu archivo de conocimiento.</b> El manual, los scripts y el glosario viven en un archivo tuyo,
+              fuera de esta página pública. Impórtalo una vez en este navegador.
+              <div class="sugg" style="margin-top: 8px">
+                <label class="chip" id="packImport">Importar archivo<input id="packFile" type="file" accept=".json,application/json" hidden /></label>
+              </div>
+            </div>
+            <div id="manualBox" hidden>
+              <input id="manualSearch" class="search" type="search" placeholder="Buscar: hold, deletrear, transferir, apellido…" aria-label="Buscar en el manual" autocomplete="off" />
+              <div id="manualCats" class="cats"></div>
+              <div id="manualList"></div>
+              <p class="small muted" id="packInfo" style="margin-top: 12px"></p>
+              <button id="packRemove" class="chip">Quitar el archivo de este navegador</button>
+            </div>
+          </div>
+
+          <div class="panel" data-panel="data" hidden>
+            <h2 style="margin-top: 2px">Datos clave</h2>
+            <ul id="facts" class="facts"></ul>
+            <h2>Preguntas</h2>
+            <ul id="questions" class="facts"></ul>
+          </div>
+        </div>
       </aside>
     </main>
 
