@@ -29,6 +29,7 @@ import { initTheme } from './ui/theme.ts';
 import { initDock } from './ui/dock.ts';
 import { Coach } from './coach/engine.ts';
 import { initAvisos } from './coach/view.ts';
+import { RULE_SECTION } from './coach/sections.ts';
 import { loadPack } from './knowledge/store.ts';
 import { validatePack, type KnowledgePack } from './knowledge/pack.ts';
 import type { WorkerIn, WorkerOut } from './asr/worker.ts';
@@ -80,6 +81,11 @@ const avisos = initAvisos({
   getPack: () => pack,
   now: coachNow,
   insertNote: (t) => dock.insertNote(t),
+  openManual: (sec) => dock.showManual(sec),
+  onChange: () => {
+    const ids = [...new Set(coach.active().reverse().map((a) => RULE_SECTION[a.ruleId]).filter((x): x is string => !!x))].slice(0, 3);
+    dock.setSuggested(ids);
+  },
 });
 setInterval(() => {
   if (callElapsedMs()) avisos.add(coach.tick(callElapsedMs()));

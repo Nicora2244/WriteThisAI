@@ -5,6 +5,7 @@ import { icon } from '../ui/icons.ts';
 import { copyText, flashCopied } from '../ui/clipboard.ts';
 import { noteById, scriptById, type KnowledgePack } from '../knowledge/pack.ts';
 import type { Coach } from './engine.ts';
+import { RULE_SECTION } from './sections.ts';
 import type { Action, Advisory, AdvisoryKind } from './types.ts';
 
 const KIND: Record<AdvisoryKind, string> = {
@@ -29,6 +30,10 @@ export interface AvisosDeps {
   now: () => number;
   /** Puts a text in the notes pad. */
   insertNote: (text: string) => void;
+  /** Opens a manual section. */
+  openManual?: (sec: string) => void;
+  /** The list of active advisories changed. */
+  onChange?: () => void;
 }
 
 interface Resolved {
@@ -97,6 +102,7 @@ export function initAvisos(deps: AvisosDeps) {
       open.delete(a.id);
       rows.get(a.id)?.remove();
       rows.delete(a.id);
+      deps.onChange?.();
     };
     row.append(kind, h, tm, x);
     row.onclick = () => {
@@ -137,6 +143,15 @@ export function initAvisos(deps: AvisosDeps) {
         const r = resolveAction(act, pack);
         if (r) acts.append(chip(r));
       }
+      const sec = RULE_SECTION[a.ruleId];
+      if (sec && deps.openManual && pack?.sections.some((s) => s.id === sec)) {
+        const go = Object.assign(document.createElement('button'), { className: 'chip', textContent: 'Ver en el manual ›' });
+        go.onclick = (e) => {
+          e.stopPropagation();
+          deps.openManual!(sec);
+        };
+        acts.append(go);
+      }
     };
     fillActs();
     row.addEventListener('click', () => el.classList.contains('open') && fillActs());
@@ -157,6 +172,7 @@ export function initAvisos(deps: AvisosDeps) {
       }
     }
     paintTimers();
+    if (list.length) deps.onChange?.();
   }
 
   /** Updates hold timers (call once a second). */
@@ -182,6 +198,7 @@ export function initAvisos(deps: AvisosDeps) {
     open.clear();
     rows.clear();
     host.replaceChildren();
+    deps.onChange?.();
   }
 
   return { add, paintTimers, clear };

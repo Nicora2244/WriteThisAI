@@ -21,6 +21,8 @@ export interface Dock {
   clearNotes(): void;
   setDataCount(n: number): void;
   show(tab: Tab): void;
+  /** Sections the manual shows first on its home screen. */
+  setSuggested(ids: string[]): void;
   /** Opens the Manual tab on a section (id from the knowledge file). */
   showManual(sec: string): void;
 }
@@ -168,6 +170,7 @@ export function initDock(onPackChange: (pack: KnowledgePack | null) => void = ()
       el.hidden = n === 0;
     },
     show: (tab) => select(tab),
+    setSuggested: (ids) => manual.setSuggested(ids),
     showManual(sec) {
       select('manual');
       manual.open(sec);

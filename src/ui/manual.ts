@@ -10,15 +10,18 @@ import type { KnowledgePack, PackItem, PackScript } from '../knowledge/pack.ts';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-/** Groups follow the order of a call. Sections the pack has but this list does not know go last. */
+/** Most immediate first, particular cases after. Sections the pack has but this list does not know go last. */
 const GROUPS: { title: string; hint: string; ids: string[] }[] = [
-  { title: '1 · Al empezar', hint: 'Antes de interpretar', ids: ['presentacion'] },
   {
-    title: '2 · Durante la llamada',
-    hint: 'En el orden en que suelen aparecer',
-    ids: ['ayuda', 'propio', 'audio', 'hold', 'laterales', 'ingles', 'shadowing', 'proveedor', 'dialout', 'transferencias'],
+    title: 'Lo de cada llamada',
+    hint: 'Lo más inmediato',
+    ids: ['presentacion', 'cierre', 'ayuda', 'hold', 'audio', 'propio'],
   },
-  { title: '3 · Al terminar', hint: 'Cierre y lo que se anota', ids: ['cierre', 'notes'] },
+  {
+    title: 'Casos particulares',
+    hint: 'Cuando se presentan',
+    ids: ['dialout', 'transferencias', 'laterales', 'shadowing', 'ingles', 'proveedor', 'notes'],
+  },
   {
     title: 'Estudio y referencia',
     hint: 'Para repasar fuera de la llamada',
@@ -43,6 +46,8 @@ export interface Manual {
   setPack(pack: KnowledgePack | null): void;
   /** Jumps straight to a section. */
   open(sec: string): void;
+  /** Sections to show first on the home screen (what the coach is hearing about right now). */
+  setSuggested(ids: string[]): void;
   /** Back to the list of groups. */
   home(): void;
   atHome(): boolean;
@@ -54,6 +59,7 @@ export function initManual(): Manual {
   const view = $('manualView');
   const search = $<HTMLInputElement>('manualSearch');
   let pack: KnowledgePack | null = null;
+  let suggested: string[] = [];
   const st: State = { sec: null, item: null, query: '' };
   const hay = new WeakMap<object, string>();
   const haystack = (o: object, make: () => string) => {
@@ -107,6 +113,15 @@ export function initManual(): Manual {
   // ---------- Screens ----------
   function renderHome() {
     if (!pack) return;
+    const sug = suggested.map(sectionOf).filter((s): s is NonNullable<typeof s> => !!s);
+    if (sug.length) {
+      const box = h('section', 'nav-group suggested');
+      const gh = h('div', 'nav-group-h');
+      gh.append(h('b', '', 'Sugerido ahora'), h('span', '', 'Según lo que se está hablando'));
+      box.append(gh);
+      for (const s of sug) box.append(navRow(s.title, s.lead ?? '', '', () => open(s.id)));
+      view.append(box);
+    }
     const known = new Set(GROUPS.flatMap((g) => g.ids));
     const groups = GROUPS.map((g) => ({ ...g }));
     const rest = pack.sections.filter((s) => !known.has(s.id)).map((s) => s.id);
@@ -214,6 +229,11 @@ export function initManual(): Manual {
       st.query = '';
       search.value = '';
       render();
+    },
+    setSuggested(ids) {
+      if (ids.join() === suggested.join()) return;
+      suggested = ids;
+      if (api.atHome()) render();
     },
     open(sec) {
       st.query = '';
