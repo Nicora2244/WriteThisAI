@@ -205,3 +205,10 @@ Decisiones del usuario: pausa fija en 0,85 s; solo el modelo Small; interfaz má
 - Cambio técnico al pasar a Pro: clave nueva (sin ":fx") → `npx.cmd wrangler secret put DEEPL_KEY --config worker/wrangler.toml`.
   El intermediario elige solo el servidor. El contador muestra "sin tope" si no se fija un límite de costo.
 - Pro no guarda los textos ni los usa para entrenar (según la documentación de DeepL); un BAA para HIPAA no está confirmado.
+
+## Avisos inteligentes y archivo de conocimiento (21 dic)
+
+- `src/coach/`: reglas (hold, transferencias, "no interpretes", conversación lateral, shadowing, dial-out, deletreo de apellidos y medicamentos, frases largas, turnos, audio difícil, alergia vs. familia de fármacos, violencia, otro paciente, te hablan a ti, formularios, emergencia, menor de 7, cierre) + motor (sin repetidos, temporizador de hold de 10 min, recordatorios a los 75 y 90 min) + vista (filas compactas que se abren).
+- Los textos exactos (frases y líneas de Notes) NO están en el código: salen del archivo de conocimiento que el usuario importa en la pestaña Manual.
+- `scripts/build-knowledge-pack.mjs <manual.html> <biblioteca.html>` genera `private/knowledge-pack.json` (ignorado por git) y falla si el coach pide un texto que no existe.
+- Pendiente: etiquetas de terminología en las tarjetas (siglas/falsos amigos), glosario de confusiones, importar siglas y medicamentos completos desde Notion (lista confidencial: solo en el archivo local), investigar la caída de precisión del 11 dic, versión y diagnóstico en el pie.
