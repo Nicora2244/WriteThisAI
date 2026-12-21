@@ -44,6 +44,8 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text =
 
 export interface Manual {
   setPack(pack: KnowledgePack | null): void;
+  /** Jumps straight to one item. */
+  openItem(id: string): void;
   /** Jumps straight to a section. */
   open(sec: string): void;
   /** Sections to show first on the home screen (what the coach is hearing about right now). */
@@ -73,15 +75,15 @@ export function initManual(): Manual {
   // ---------- Pieces ----------
   function sayRow(s: PackScript) {
     const row = h('div', `say ${s.lang}`);
-    const p = h('p', '', s.text);
-    const sm = h('small', '', s.hint ? `${s.title} · ${s.hint}` : s.title);
-    p.append(sm);
-    const btn = Object.assign(h('button', 'copy-btn'), { title: 'Copiar' });
+    const top = h('div', 'say-h');
+    top.append(h('span', 'lang', s.lang === 'en' ? 'EN · decir' : 'ES · decir'));
+    if (s.title) top.append(h('small', '', s.hint ? `${s.title} · ${s.hint}` : s.title));
+    const btn = Object.assign(h('button', 'copy-btn q-copy'), { title: 'Copiar' });
     btn.append(icon('copy'), 'Copiar');
     btn.onclick = async () => {
       if (await copyText(s.text)) flashCopied(btn, true);
     };
-    row.append(h('span', 'lang', s.lang.toUpperCase()), p, btn);
+    row.append(top, h('p', '', s.text), btn);
     return row;
   }
 
@@ -161,16 +163,26 @@ export function initManual(): Manual {
   function renderItem(it: PackItem) {
     const secTitle = sectionOf(it.section)?.title ?? 'Manual';
     view.append(head(st.query ? 'Resultados' : secTitle, it.title, st.query ? secTitle : undefined));
+    // Each sub-heading starts its own card, so the parts of a topic are clearly separate.
     const body = h('div', 'html reader');
-    body.append(sanitizeHtml(it.html));
+    let cur: HTMLElement | null = null;
+    for (const node of [...sanitizeHtml(it.html).childNodes]) {
+      if (!cur && node.nodeType === 3 && !(node.textContent ?? '').trim()) continue;
+      if (!cur || (node instanceof Element && node.tagName === 'H4')) {
+        cur = h('section', 'block');
+        body.append(cur);
+      }
+      cur.append(node);
+    }
     // Scripts inside manual items come as blockquotes: give each a copy button.
     body.querySelectorAll('blockquote').forEach((q) => {
-      const b = Object.assign(h('button', 'copy-btn'), { title: 'Copiar esta frase' });
+      const b = Object.assign(h('button', 'copy-btn q-copy'), { title: 'Copiar esta frase' });
       b.append(icon('copy'), 'Copiar');
+      const phrase = (q.textContent ?? '').replace(/\s+/g, ' ').trim();
       b.onclick = async () => {
-        if (await copyText((q.textContent ?? '').replace(/\s+/g, ' ').replace(/Copiar$/, '').trim())) flashCopied(b, true);
+        if (await copyText(phrase)) flashCopied(b, true);
       };
-      q.append(' ', b);
+      q.append(b);
     });
     view.append(body);
     if (it.src) view.append(h('p', 'small muted', `Fuente: ${it.src}`));
@@ -234,6 +246,14 @@ export function initManual(): Manual {
       if (ids.join() === suggested.join()) return;
       suggested = ids;
       if (api.atHome()) render();
+    },
+    openItem(id) {
+      const it = pack?.manual.find((x) => x.id === id);
+      if (!it) return;
+      st.query = '';
+      search.value = '';
+      st.sec = it.section;
+      openItem(id);
     },
     open(sec) {
       st.query = '';

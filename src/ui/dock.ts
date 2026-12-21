@@ -25,6 +25,8 @@ export interface Dock {
   setSuggested(ids: string[]): void;
   /** Opens the Manual tab on a section (id from the knowledge file). */
   showManual(sec: string): void;
+  /** Opens the Manual tab on one item. */
+  showManualItem(id: string): void;
 }
 
 export function initDock(onPackChange: (pack: KnowledgePack | null) => void = () => {}): Dock {
@@ -171,6 +173,10 @@ export function initDock(onPackChange: (pack: KnowledgePack | null) => void = ()
     },
     show: (tab) => select(tab),
     setSuggested: (ids) => manual.setSuggested(ids),
+    showManualItem(id) {
+      select('manual');
+      manual.openItem(id);
+    },
     showManual(sec) {
       select('manual');
       manual.open(sec);

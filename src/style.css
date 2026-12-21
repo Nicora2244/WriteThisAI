@@ -360,3 +360,48 @@ mark.alert { background: var(--danger-soft); color: var(--danger); font-weight: 
   .topbar { flex-wrap: nowrap; }
   .topbar .status-wrap, .topbar #callClock { white-space: nowrap; }
 }
+
+/* ---------- Manual: lectura en bloques bien diferenciados ---------- */
+.reader { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; font-size: 15px; line-height: 1.6; }
+.reader .block { padding: 14px 15px 12px; border: 1px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--raised) 55%, var(--panel)); }
+.reader .block > :last-child { margin-bottom: 0; }
+.reader h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); color: var(--text); font-size: 12px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; }
+.reader h4::before { content: ''; flex: none; width: 4px; height: 14px; border-radius: 2px; background: var(--primary); }
+.reader p, .reader ul, .reader ol { margin: 0 0 12px; }
+.reader li { margin: 4px 0; }
+.reader .pair { display: block; }
+.reader .pair > div + div { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
+.reader .scroll, .reader .tbl { overflow-x: auto; margin: 0 0 12px; }
+.reader table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.reader th, .reader td { padding: 7px 9px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.reader th { color: var(--muted); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+
+/* Frases para decir: un bloque por frase, con el idioma a la vista y el botón aparte */
+.reader blockquote, .say { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 0 0 12px; padding: 10px 12px 10px 14px; border: 1px solid var(--border); border-left-width: 4px; border-radius: 10px; background: var(--panel); }
+.reader blockquote.en, .say.en { border-left-color: var(--en); }
+.reader blockquote.es, .say.es { border-left-color: var(--es); }
+.reader blockquote::before { font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.reader blockquote.en::before { content: 'EN · decir'; color: var(--en); }
+.reader blockquote.es::before { content: 'ES · decir'; color: var(--es); }
+.say { display: flex; padding: 10px 12px 10px 14px; margin: 0 0 10px; }
+.say-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.say .lang { margin: 0; padding: 0; background: none; font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--en); }
+.say.es .lang { color: var(--es); }
+.say-h small { color: var(--muted); font-size: 12px; }
+.say p { margin: 0; font-size: 15px; line-height: 1.55; }
+.q-copy { align-self: flex-end; margin: 2px 0 0; border-color: var(--border); background: var(--panel); }
+.reader .say { padding: 10px 12px 10px 14px; border: 1px solid var(--border); border-left-width: 4px; }
+.reader .say i { font-style: normal; font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--en); }
+
+/* Avisos dentro del texto: cada uno con su etiqueta y su color */
+.reader .note, .reader .warn, .reader .stop, .reader .examq { margin: 0 0 12px; padding: 9px 12px 10px; border-radius: 10px; border: 1px solid transparent; font-size: 14px; }
+.reader .note::before, .reader .warn::before, .reader .stop::before, .reader .examq::before { display: block; margin-bottom: 2px; font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.reader .note, .reader .warn { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+.reader .note::before { content: 'Nota'; color: var(--warn); }
+.reader .warn::before { content: 'Ojo'; color: var(--warn); }
+.reader .stop { background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 30%, transparent); }
+.reader .stop::before { content: 'Importante'; color: var(--danger); }
+.reader .examq { background: var(--soft); border-color: color-mix(in srgb, var(--primary) 25%, transparent); }
+.reader .examq::before { content: 'Pregunta de examen'; color: var(--primary); }
+.reader .blank { padding: 0 4px; border-radius: 4px; background: var(--mark); font-family: var(--mono); font-size: 0.92em; }
+.avisos { padding-bottom: 8px; border-bottom: 1px solid var(--border); }

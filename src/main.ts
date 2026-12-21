@@ -860,6 +860,8 @@ if (demo) {
   if (tab === 'notes' || tab === 'manual' || tab === 'data') dock.show(tab);
   const secParam = new URLSearchParams(location.search).get('sec');
   if (secParam) dock.showManual(secParam);
+  const itemParam = new URLSearchParams(location.search).get('item');
+  if (itemParam) dock.showManualItem(itemParam);
   };
   // Dev only: use the local knowledge file if it was built (private/ is never published).
   void fetch('/private/knowledge-pack.json')
