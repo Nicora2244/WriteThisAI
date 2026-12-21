@@ -570,18 +570,24 @@ function renderUsage() {
   const pct = u ? usagePercent(u.used, u.limit) : 0;
   const mins = u ? Math.max(0, Math.round((Date.now() - u.at) / 60_000)) : 0;
   const age = usageStale ? `dato guardado de hace ${mins} min` : mins < 1 ? 'actualizado ahora' : `actualizado hace ${mins} min`;
+  // A Pro account with no cost control reports a limit of 10^12: show "sin tope", not a silly number.
+  const unlimited = !!u && u.limit >= 1e9;
   dl.btn.dataset.level = level;
-  $('deeplUse').textContent = u ? `${fmtCompact.format(u.used)} / ${fmtCompact.format(u.limit)}` : '';
-  dl.btn.title = u
-    ? `DeepL: ${fmtFull.format(u.used)} de ${fmtFull.format(u.limit)} caracteres este mes (${age})`
-    : 'Configurar la traducción con DeepL';
+  $('deeplUse').textContent = !u ? '' : unlimited ? `${fmtCompact.format(u.used)} · sin tope` : `${fmtCompact.format(u.used)} / ${fmtCompact.format(u.limit)}`;
+  dl.btn.title = !u
+    ? 'Configurar la traducción con DeepL'
+    : unlimited
+      ? `DeepL: ${fmtFull.format(u.used)} caracteres este mes, sin tope mensual (${age})`
+      : `DeepL: ${fmtFull.format(u.used)} de ${fmtFull.format(u.limit)} caracteres este mes (${age})`;
   const bar = $('deeplBar');
   bar.style.width = `${pct}%`;
   bar.dataset.level = level;
-  $('deeplStats').textContent = u
-    ? `Este mes: ${fmtFull.format(u.used)} de ${fmtFull.format(u.limit)} (${pct.toFixed(1).replace('.', ',')} %) · ` +
-      `Esta sesión: ${fmtFull.format(sessionChars())} · ${age}`
-    : 'Todavía no hay datos de uso.';
+  $('deeplStats').textContent = !u
+    ? 'Todavía no hay datos de uso.'
+    : (unlimited
+        ? `Este mes: ${fmtFull.format(u.used)} caracteres, sin tope mensual · `
+        : `Este mes: ${fmtFull.format(u.used)} de ${fmtFull.format(u.limit)} (${pct.toFixed(1).replace('.', ',')} %) · `) +
+      `Esta sesión: ${fmtFull.format(sessionChars())} · ${age}`;
 }
 
 async function refreshUsage() {

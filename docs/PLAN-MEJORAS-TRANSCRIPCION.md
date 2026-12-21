@@ -186,3 +186,13 @@ Decisiones del usuario: pausa fija en 0,85 s; solo el modelo Small; interfaz má
 - Llamada de ejemplo del 12-20 (41 frases, ~9 min): 2 963 caracteres (EN 1 962, ES 1 001) → ~19 300 por hora.
 - 1 000 000 de caracteres traduciendo **todo**: ~32–52 h de llamada; **la mitad**: ~64–103 h; **1 de cada 5 frases**: ~159–259 h.
   El plan gratuito se anuncia con 500 000 (la cuenta del usuario muestra 1 000 000): con 500 000 las cifras son la mitad.
+
+### Si se pasa a DeepL API Pro (anotado 2026-12-20)
+- Precios (**de fuentes de terceros, sin confirmar en DeepL**): ~5,49 USD de cuota mensual + ~25 USD por millón de caracteres; no hay límite de volumen.
+  DeepL ofrece "control de costos": un tope mensual (en caracteres o dinero) tras el cual deja de traducir hasta el próximo período.
+  Verificar en la página oficial de precios antes de decidir.
+- Estimación con la medición propia (19 300–31 400 caract./hora): 80 h/mes traduciendo la mitad ≈ 25–37 USD; 1 de cada 5 frases ≈ 13–18 USD;
+  todo ≈ 44–68 USD. Con 160 h/mes, el doble.
+- Cambio técnico al pasar a Pro: clave nueva (sin ":fx") → `npx.cmd wrangler secret put DEEPL_KEY --config worker/wrangler.toml`.
+  El intermediario elige solo el servidor. El contador muestra "sin tope" si no se fija un límite de costo.
+- Pro no guarda los textos ni los usa para entrenar (según la documentación de DeepL); un BAA para HIPAA no está confirmado.
