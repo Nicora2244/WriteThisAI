@@ -124,6 +124,10 @@ export function initDock(onPackChange: (pack: KnowledgePack | null) => void = ()
   const ruta = initRuta({
     insertNote: (t) => insert(t),
     importPack: () => $<HTMLInputElement>('packFile').click(),
+    openManual: (sec) => {
+      select('manual');
+      manual.open(sec);
+    },
     onSuggestions: (n) => rutaTab?.classList.toggle('has-sug', n > 0),
   });
 

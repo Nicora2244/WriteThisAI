@@ -6,7 +6,7 @@ import { icon } from './icons.ts';
 import { copyText, flashCopied } from './clipboard.ts';
 import { noteById, scriptById, type KnowledgePack } from '../knowledge/pack.ts';
 import { getProfile, personalize } from '../profile.ts';
-import { HUB, NODES, NODE_BY_ID, ROOT, type FlowNode } from '../ruta/graph.ts';
+import { HUB, NODES, NODE_BY_ID, NODE_MANUAL, ROOT, type FlowNode } from '../ruta/graph.ts';
 import type { Action } from '../coach/types.ts';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
@@ -27,6 +27,8 @@ export interface Ruta {
 
 export interface RutaDeps {
   insertNote: (text: string) => void;
+  /** Opens a manual section (fallback when a screen has no phrases). */
+  openManual: (sec: string) => void;
   /** Opens the file chooser to (re)import the knowledge file. */
   importPack: () => void;
   /** Called when the set of suggestions changes (to mark the tab). */
@@ -123,7 +125,13 @@ export function initRuta(deps: RutaDeps): Ruta {
       card.append(h('p', 'sugg-h', sec.title), ...cards);
     }
     if ((node.sections?.length ?? 0) && !shown) {
-      card.append(h('p', 'small muted', pack ? 'Esta pantalla no tiene frases en tu archivo de conocimiento.' : 'Importa tu archivo de conocimiento en la pestaña Manual para ver aquí las frases.'));
+      card.append(h('p', 'small muted', pack ? 'Tu archivo de conocimiento no trae las frases de esta pantalla.' : 'Todavía no hay archivo de conocimiento.'));
+      const sec = NODE_MANUAL[node.id];
+      if (pack && sec) {
+        const b = h('button', 'primary', 'Ver estas frases en el Manual ›');
+        b.onclick = () => deps.openManual(sec);
+        card.append(b, h('p', 'small muted', ' '));
+      }
     }
     return card;
   }

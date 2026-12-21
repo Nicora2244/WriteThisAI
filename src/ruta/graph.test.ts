@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HUB, NODES, NODE_BY_ID, ROOT, RULE_NODE } from './graph.ts';
+import { HUB, NODES, NODE_BY_ID, NODE_MANUAL, ROOT, RULE_NODE } from './graph.ts';
 
 describe('call route graph', () => {
   it('has unique ids and a root and hub', () => {
@@ -21,6 +21,11 @@ describe('call route graph', () => {
     };
     walk(ROOT);
     expect(NODES.filter((n) => !seen.has(n.id)).map((n) => n.id)).toEqual([]);
+  });
+
+  it('every node with phrases has a manual section to fall back to', () => {
+    for (const k of Object.keys(NODE_MANUAL)) expect(NODE_BY_ID.has(k), k).toBe(true);
+    for (const n of NODES.filter((x) => x.sections?.length)) expect(NODE_MANUAL[n.id], n.id).toBeTruthy();
   });
 
   it('advisories suggest existing nodes', () => {

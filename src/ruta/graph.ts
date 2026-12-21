@@ -360,3 +360,29 @@ export const RULE_NODE: Record<string, string> = {
   closing: 'close',
   'addressed-to-interpreter': 'direct',
 };
+
+/** The manual section that covers each node (used as a fallback when the knowledge file lacks its phrases). */
+export const NODE_MANUAL: Record<string, string> = {
+  intro: 'presentacion',
+  help: 'ayuda',
+  'help-repeat': 'ayuda',
+  'help-clarify': 'ayuda',
+  'help-verify': 'ayuda',
+  'help-spell': 'ayuda',
+  'help-short': 'ayuda',
+  'help-turns': 'ayuda',
+  'help-lookup': 'ayuda',
+  direct: 'ayuda',
+  hold: 'hold',
+  'hold-end': 'hold',
+  dialout: 'dialout',
+  'dialout-answer': 'dialout',
+  'dialout-voicemail': 'dialout',
+  'dialout-done': 'dialout',
+  transfer: 'transferencias',
+  lateral: 'laterales',
+  shadowing: 'shadowing',
+  audio: 'audio',
+  proveedor: 'proveedor',
+  close: 'cierre',
+};

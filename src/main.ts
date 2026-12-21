@@ -913,6 +913,11 @@ if (demo) {
     .then((j) => {
       if (!j) return;
       pack = validatePack(j);
+      if (new URLSearchParams(location.search).has('oldpack')) {
+        // Simulates a knowledge file from before the call route existed.
+        pack.scripts = pack.scripts.filter((s) => !/^(help-(repeat|clarify|verify|lookup)|intro-|hold-end|dialout-(verify|intro-es|ready|other|voicemail-es|no-answer|more))/.test(s.id));
+        pack.flowSteps = {};
+      }
       learner.setPack(pack);
       dock.setPack(pack);
     })
