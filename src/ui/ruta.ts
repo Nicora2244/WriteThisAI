@@ -5,7 +5,7 @@
 import { icon } from './icons.ts';
 import { copyText, flashCopied } from './clipboard.ts';
 import { noteById, scriptById, type KnowledgePack } from '../knowledge/pack.ts';
-import { getProfile, personalize } from '../profile.ts';
+import { getProfile, onProfileChange, personalize } from '../profile.ts';
 import { HUB, NODES, NODE_BY_ID, NODE_MANUAL, ROOT, type FlowNode } from '../ruta/graph.ts';
 import type { Action } from '../coach/types.ts';
 
@@ -262,6 +262,8 @@ export function initRuta(deps: RutaDeps): Ruta {
       render();
     },
   };
+  // Phrases carry the interpreter's name and ID: redraw when they change.
+  onProfileChange(() => render(false));
   render();
   return api;
 }

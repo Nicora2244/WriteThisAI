@@ -30,3 +30,15 @@ describe('personalize', () => {
     expect(personalize(html, { name: 'A<b>', id: '7' }, true)).toBe('My name is <b>A&lt;b&gt;</b> . ID <b>7</b>');
   });
 });
+
+import { onProfileChange, setProfile } from './profile.ts';
+
+describe('profile changes', () => {
+  it('tells listeners when the name or ID is saved', () => {
+    let calls = 0;
+    onProfileChange(() => calls++);
+    setProfile({ name: 'Ana', id: '1' });
+    setProfile({ name: 'Ana P', id: '1' });
+    expect(calls).toBe(2);
+  });
+});

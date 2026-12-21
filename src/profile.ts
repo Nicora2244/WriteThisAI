@@ -57,8 +57,14 @@ let current: Profile | null = null;
 export function getProfile(): Profile {
   return (current ??= loadProfile());
 }
+const listeners = new Set<() => void>();
+/** Runs `fn` whenever the name or ID changes, so open screens can redraw their phrases. */
+export function onProfileChange(fn: () => void) {
+  listeners.add(fn);
+}
 export function setProfile(p: Profile) {
   current = { name: p.name, id: p.id };
   saveProfile(current);
+  listeners.forEach((f) => f());
 }
 export const hasProfile = (p: Profile = getProfile()) => !!(p.name.trim() || p.id.trim());
