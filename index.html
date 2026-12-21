@@ -12,7 +12,7 @@
       <span id="status" class="pill">Preparando modelo…</span>
       <span class="spacer"></span>
       <button id="deeplBtn" class="ghost" title="Configurar la traducción con DeepL">
-        <span id="deeplDot" class="dot"></span>DeepL
+        <span id="deeplDot" class="dot"></span>DeepL<span id="deeplUse" class="use"></span>
       </button>
       <span class="group tight">
         <button id="fontDown" class="ghost compact" title="Letra más pequeña">A−</button>
@@ -34,6 +34,8 @@
         <label class="check"><input id="deeplRemember" type="checkbox" /> Recordar la clave en este navegador</label>
         <button id="deeplClose" class="ghost">Cerrar</button>
       </div>
+      <div class="usage-bar" aria-hidden="true"><div id="deeplBar"></div></div>
+      <div id="deeplStats" class="small muted"></div>
       <div id="deeplMsg" class="small muted">Solo se envía a DeepL la frase que pidas traducir. Guía: <code>docs/DEEPL.md</code></div>
     </section>
 

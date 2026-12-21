@@ -6,13 +6,19 @@ import {
   clearTranslationCache,
   isConfigured,
   loadSettings,
+  loadUsage,
   normalizeUrl,
   saveSettings,
+  saveUsage,
+  sessionChars,
   targetFor,
   translate,
   usage,
+  usageLevel,
+  usagePercent,
   type Lang,
   type Settings,
+  type UsageSnapshot,
 } from './translate/client.ts';
 import { icon, mountIcons } from './ui/icons.ts';
 import type { WorkerIn, WorkerOut } from './asr/worker.ts';
@@ -548,7 +554,66 @@ const refreshDeepl = () => {
 };
 refreshDeepl();
 
+// ---------- DeepL usage meter ----------
+// DeepL's own counter is the source of truth (/usage costs no characters). It is
+// re-read after each translation, when the tab becomes visible again, every
+// 5 minutes, and whenever the panel opens. Only the numbers are remembered.
+let usageNow: UsageSnapshot | null = loadUsage();
+let usageStale = true; // true until a fresh reading arrives in this session
+let usageBusy = false;
+const fmtCompact = new Intl.NumberFormat('es', { notation: 'compact', maximumFractionDigits: 1 });
+const fmtFull = new Intl.NumberFormat('es');
+
+function renderUsage() {
+  const u = usageNow;
+  const level = u ? usageLevel(u.used, u.limit) : 'ok';
+  const pct = u ? usagePercent(u.used, u.limit) : 0;
+  const mins = u ? Math.max(0, Math.round((Date.now() - u.at) / 60_000)) : 0;
+  const age = usageStale ? `dato guardado de hace ${mins} min` : mins < 1 ? 'actualizado ahora' : `actualizado hace ${mins} min`;
+  dl.btn.dataset.level = level;
+  $('deeplUse').textContent = u ? `${fmtCompact.format(u.used)} / ${fmtCompact.format(u.limit)}` : '';
+  dl.btn.title = u
+    ? `DeepL: ${fmtFull.format(u.used)} de ${fmtFull.format(u.limit)} caracteres este mes (${age})`
+    : 'Configurar la traducción con DeepL';
+  const bar = $('deeplBar');
+  bar.style.width = `${pct}%`;
+  bar.dataset.level = level;
+  $('deeplStats').textContent = u
+    ? `Este mes: ${fmtFull.format(u.used)} de ${fmtFull.format(u.limit)} (${pct.toFixed(1).replace('.', ',')} %) · ` +
+      `Esta sesión: ${fmtFull.format(sessionChars())} · ${age}`
+    : 'Todavía no hay datos de uso.';
+}
+
+async function refreshUsage() {
+  if (!isConfigured(deepl) || usageBusy) return;
+  usageBusy = true;
+  try {
+    const u = await usage(deepl);
+    usageNow = { used: u.used, limit: u.limit, at: Date.now() };
+    usageStale = false;
+    saveUsage(usageNow);
+  } catch {
+    /* keep the last reading; it stays marked as saved/stale */
+  } finally {
+    usageBusy = false;
+    renderUsage();
+  }
+}
+
+let usageTimer = 0;
+const scheduleUsageRefresh = () => {
+  clearTimeout(usageTimer);
+  usageTimer = window.setTimeout(() => void refreshUsage(), 1200);
+};
+setInterval(renderUsage, 60_000); // keeps "hace N min" honest
+setInterval(() => void refreshUsage(), 5 * 60_000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void refreshUsage();
+});
+
 const openPanel = () => {
+  renderUsage();
+  void refreshUsage();
   dl.url.value = deepl.url;
   dl.token.value = deepl.token;
   dl.remember.checked = deepl.remember;
@@ -578,7 +643,11 @@ dl.save.onclick = async () => {
   dl.msg.textContent = 'Probando…';
   try {
     const u = await usage(deepl);
-    dl.msg.textContent = `✓ Conectado · usados ${u.used.toLocaleString('es')} de ${u.limit.toLocaleString('es')} caracteres este mes`;
+    usageNow = { used: u.used, limit: u.limit, at: Date.now() };
+    usageStale = false;
+    saveUsage(usageNow);
+    renderUsage();
+    dl.msg.textContent = '✓ Conectado';
     setTimeout(() => (dl.panel.hidden = true), 1800); // connected: get out of the way
   } catch (err) {
     dl.msg.textContent = `✗ ${err instanceof Error ? err.message : String(err)}`;
@@ -611,9 +680,12 @@ async function translateCard(li: HTMLElement, wholeTurn: boolean) {
     out.className = 'tr error';
     out.textContent = err instanceof Error ? err.message : String(err);
   }
+  scheduleUsageRefresh();
   scrollIfNeeded();
 }
 
 // ---------- Start ----------
+renderUsage();
+void refreshUsage();
 syncControls();
 loadModel();

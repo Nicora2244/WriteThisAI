@@ -94,6 +94,10 @@ async function call(s: Settings, path: string, init: RequestInit = {}): Promise<
 // Same phrase + same direction = same translation: don't spend characters twice.
 const cache = new Map<string, string>();
 
+/** Characters actually sent to DeepL in this page session (cache hits are free). */
+let sent = 0;
+export const sessionChars = () => sent;
+
 export async function translate(s: Settings, text: string, target: Target): Promise<string> {
   const key = `${target}|${text}`;
   const hit = cache.get(key);
@@ -102,6 +106,7 @@ export async function translate(s: Settings, text: string, target: Target): Prom
     text: string;
   };
   cache.set(key, data.text);
+  sent += [...text.trim()].length; // DeepL bills characters, whitespace included
   return data.text;
 }
 
@@ -110,3 +115,44 @@ export async function usage(s: Settings): Promise<{ used: number; limit: number 
 }
 
 export const clearTranslationCache = () => cache.clear();
+
+// ---------- Monthly usage ----------
+
+export type UsageLevel = 'ok' | 'warn' | 'high' | 'full';
+
+/** ok < 80 % <= warn < 95 % <= high < 100 % <= full */
+export function usageLevel(used: number, limit: number): UsageLevel {
+  if (limit <= 0) return 'ok';
+  const f = used / limit;
+  return f >= 1 ? 'full' : f >= 0.95 ? 'high' : f >= 0.8 ? 'warn' : 'ok';
+}
+
+export const usagePercent = (used: number, limit: number) => (limit > 0 ? Math.min(100, (100 * used) / limit) : 0);
+
+export interface UsageSnapshot {
+  used: number;
+  limit: number;
+  /** When DeepL reported it (ms since epoch). */
+  at: number;
+}
+
+const USAGE_STORE = 'writethisai.deepl.usage';
+
+/** Last known reading (numbers only, no text), so something shows before the first refresh. */
+export function loadUsage(): UsageSnapshot | null {
+  try {
+    const u = JSON.parse(localStorage.getItem(USAGE_STORE) ?? 'null') as Partial<UsageSnapshot> | null;
+    if (u && Number.isFinite(u.used) && Number.isFinite(u.limit) && Number.isFinite(u.at)) return u as UsageSnapshot;
+  } catch {
+    /* storage unavailable */
+  }
+  return null;
+}
+
+export function saveUsage(u: UsageSnapshot) {
+  try {
+    localStorage.setItem(USAGE_STORE, JSON.stringify(u));
+  } catch {
+    /* ignore */
+  }
+}

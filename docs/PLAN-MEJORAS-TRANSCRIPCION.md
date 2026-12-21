@@ -174,7 +174,15 @@ Decisiones del usuario: pausa fija en 0,85 s; solo el modelo Small; interfaz má
   los archivos siempre se transcriben sin sonido).
 - [ ] **Bloque 2 — turnos compactos:** unir segmentos seguidos del mismo hablante, arranques falsos y tartamudeos.
 - [ ] **Bloque 3 — DeepL traduciendo el turno completo** (probar con una frase real).
+- [x] **Contador de uso de DeepL** (pedido por el usuario): junto al botón DeepL, con colores a 80 % / 95 % / 100 %; ventana con barra,
+  "Este mes" y "Esta sesión". Se actualiza tras cada traducción, al volver a la pestaña, cada 5 min y al abrir la ventana.
 - [ ] **Bloque 4 — diagnóstico:** versión visible y botón con cifras sin texto.
 - [ ] **Bloque 5 — glosario de confusiones** (calva/calma, chess/chest…).
 - [ ] **Bloque 6 — cierre:** pruebas, publicación estable y lista "antes de la primera llamada". Versión congelada a las 11 pm.
 - [ ] Cambio de nombre a InterpretThisForMe (decidir qué hacer con el repositorio y el enlace ya compartido).
+
+### Consumo medido de DeepL (caracteres)
+- Práctica larga (1 040 frases, 2 h 06 min de audio): 66 074 caracteres → ~31 400 por hora de audio.
+- Llamada de ejemplo del 12-20 (41 frases, ~9 min): 2 963 caracteres (EN 1 962, ES 1 001) → ~19 300 por hora.
+- 1 000 000 de caracteres traduciendo **todo**: ~32–52 h de llamada; **la mitad**: ~64–103 h; **1 de cada 5 frases**: ~159–259 h.
+  El plan gratuito se anuncia con 500 000 (la cuenta del usuario muestra 1 000 000): con 500 000 las cifras son la mitad.

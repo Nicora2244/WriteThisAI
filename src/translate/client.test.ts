@@ -1,5 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearTranslationCache, isConfigured, normalizeUrl, targetFor, translate, TranslateError, usage } from './client.ts';
+import {
+  clearTranslationCache,
+  isConfigured,
+  loadUsage,
+  normalizeUrl,
+  sessionChars,
+  targetFor,
+  translate,
+  TranslateError,
+  usage,
+  usageLevel,
+  usagePercent,
+} from './client.ts';
 
 const s = { url: 'https://proxy.example/', token: 'tok', remember: false };
 const json = (status: number, body: unknown) => vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }));
@@ -73,5 +85,41 @@ describe('usage', () => {
   it('returns used and limit', async () => {
     vi.stubGlobal('fetch', json(200, { used: 10, limit: 500000 }));
     expect(await usage(s)).toEqual({ used: 10, limit: 500000 });
+  });
+});
+
+describe('usageLevel / usagePercent', () => {
+  it('warns from 80 %, alarms from 95 %, and reports full at 100 %', () => {
+    expect(usageLevel(0, 1_000_000)).toBe('ok');
+    expect(usageLevel(799_999, 1_000_000)).toBe('ok');
+    expect(usageLevel(800_000, 1_000_000)).toBe('warn');
+    expect(usageLevel(950_000, 1_000_000)).toBe('high');
+    expect(usageLevel(1_000_000, 1_000_000)).toBe('full');
+    expect(usageLevel(5, 0)).toBe('ok'); // unknown limit: don't cry wolf
+  });
+  it('computes a bounded percentage', () => {
+    expect(usagePercent(250_000, 1_000_000)).toBe(25);
+    expect(usagePercent(2_000_000, 1_000_000)).toBe(100);
+    expect(usagePercent(1, 0)).toBe(0);
+  });
+});
+
+describe('session counter and stored usage', () => {
+  it('counts characters actually sent, not cache hits', async () => {
+    vi.stubGlobal('fetch', json(200, { text: 'Hola' }));
+    const before = sessionChars();
+    await translate(s, 'Hello there', 'ES');
+    expect(sessionChars() - before).toBe('Hello there'.length);
+    await translate(s, 'Hello there', 'ES'); // cached: free
+    expect(sessionChars() - before).toBe('Hello there'.length);
+  });
+  it('does not count a failed translation', async () => {
+    vi.stubGlobal('fetch', json(402, { error: 'quota' }));
+    const before = sessionChars();
+    await expect(translate(s, 'Another phrase', 'ES')).rejects.toBeInstanceOf(TranslateError);
+    expect(sessionChars()).toBe(before);
+  });
+  it('survives unavailable storage', () => {
+    expect(loadUsage()).toBeNull(); // no localStorage in this test environment
   });
 });
