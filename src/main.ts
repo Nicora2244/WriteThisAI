@@ -30,7 +30,7 @@ import { initDock } from './ui/dock.ts';
 import { Coach } from './coach/engine.ts';
 import { initAvisos } from './coach/view.ts';
 import { loadPack } from './knowledge/store.ts';
-import type { KnowledgePack } from './knowledge/pack.ts';
+import { validatePack, type KnowledgePack } from './knowledge/pack.ts';
 import type { WorkerIn, WorkerOut } from './asr/worker.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -833,6 +833,7 @@ if (demo) {
       looped: false, langFixed: false, lowConfidence: false, ...extra,
     });
   };
+  const run = () => {
   feed('en', 'Do you have any chronic', 0);
   feed('en', 'Do you have any chronic medical conditions like asthma, diabetes, or heart disease?', 2200); // false start
   feed('es', 'No, ninguna, solo me han diagnosticado con prediabetes', 7000);
@@ -849,6 +850,19 @@ if (demo) {
   feed('es', 'Soy alérgica a la penicilina.', 66000);
   feed('en', "I'm going to prescribe amoxicillin. Hold on a second, I'll be right back.", 72000);
   feed('en', 'The last name is Hernandez.', 80000);
+  const tab = new URLSearchParams(location.search).get('tab');
+  if (tab === 'notes' || tab === 'manual' || tab === 'data') dock.show(tab);
+  };
+  // Dev only: use the local knowledge file if it was built (private/ is never published).
+  void fetch('/private/knowledge-pack.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      if (!j) return;
+      pack = validatePack(j);
+      dock.setPack(pack);
+    })
+    .catch(() => {})
+    .finally(run);
 }
 
 // ---------- Start ----------

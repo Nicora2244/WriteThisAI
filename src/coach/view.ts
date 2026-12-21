@@ -117,23 +117,29 @@ export function initAvisos(deps: AvisosDeps) {
     }
     const acts = document.createElement('div');
     acts.className = 'acts';
-    if (a.timer) {
-      const end = Object.assign(document.createElement('button'), { className: 'chip', textContent: 'Terminó el hold' });
-      end.onclick = (e) => {
-        e.stopPropagation();
-        coach.endHold(a.id, deps.now());
-        end.remove();
-        paintTimers();
-      };
-      end.dataset.role = 'end';
-      acts.append(end);
-    }
-    const pack = deps.getPack();
-    for (const act of a.actions) {
-      const r = resolveAction(act, pack);
-      if (r) acts.append(chip(r));
-    }
-    if (acts.childElementCount) more.append(acts);
+    more.append(acts);
+    // Buttons are resolved every time the row opens, so a knowledge file imported meanwhile is used.
+    const fillActs = () => {
+      acts.replaceChildren();
+      if (a.timer) {
+        const end = Object.assign(document.createElement('button'), { className: 'chip', textContent: 'Terminó el hold' });
+        end.onclick = (e) => {
+          e.stopPropagation();
+          coach.endHold(a.id, deps.now());
+          end.remove();
+          paintTimers();
+        };
+        end.dataset.role = 'end';
+        if (a.timer.endedAt === undefined) acts.append(end);
+      }
+      const pack = deps.getPack();
+      for (const act of a.actions) {
+        const r = resolveAction(act, pack);
+        if (r) acts.append(chip(r));
+      }
+    };
+    fillActs();
+    row.addEventListener('click', () => el.classList.contains('open') && fillActs());
     el.append(row, more);
     return el;
   }
