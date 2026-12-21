@@ -25,7 +25,7 @@ import '@fontsource-variable/manrope';
 import '@fontsource/jetbrains-mono/500.css';
 import { icon, mountIcons } from './ui/icons.ts';
 import { copyText, flashCopied } from './ui/clipboard.ts';
-import { initTheme } from './ui/theme.ts';
+import { applyPalette, initTheme, isPalette } from './ui/theme.ts';
 import { initDock } from './ui/dock.ts';
 import { Coach } from './coach/engine.ts';
 import { initAvisos } from './coach/view.ts';
@@ -893,6 +893,8 @@ if (demo) {
   if (tab === 'notes' || tab === 'manual' || tab === 'data' || tab === 'improve') dock.show(tab);
   const secParam = new URLSearchParams(location.search).get('sec');
   if (secParam) dock.showManual(secParam);
+  const palParam = new URLSearchParams(location.search).get('pal');
+  if (isPalette(palParam)) applyPalette(palParam);
   const meParam = new URLSearchParams(location.search).get('me');
   if (meParam) {
     setProfile({ name: meParam.split(',')[0] ?? '', id: meParam.split(',')[1] ?? '' });

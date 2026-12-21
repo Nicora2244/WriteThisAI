@@ -10,22 +10,26 @@
   --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
 }
 
-/* Midnight: near-black, violet accent, mint for the patient */
+/* Midnight: black-violet with a magenta glow, glass cards, gradient accents */
 :root,
 :root[data-pal='midnight'] {
   color-scheme: dark;
-  --bg: #0a0a12;
-  --panel: #12121d;
-  --raised: #1a1a28;
-  --text: #edebf7;
-  --muted: #9c99b7;
+  --bg: #07030e;
+  --panel: #110a1c;
+  --raised: #1a1126;
+  --text: #f4effd;
+  --muted: #a99fc4;
   --border: rgba(255, 255, 255, 0.09);
-  --primary: #7c5cff;
+  --primary: #c957ff;
   --primary-ink: #ffffff;
-  --cta: #7c5cff;
+  --cta: #b44cf0;
   --cta-ink: #ffffff;
-  --soft: rgba(124, 92, 255, 0.17);
-  --en: #a99aff;
+  --cta-bg: linear-gradient(135deg, #e04cff 0%, #a855f7 60%, #8b5cf6 100%);
+  --grad: linear-gradient(135deg, #ec4cff 0%, #a855f7 55%, #7c5cff 100%);
+  --glow: rgba(217, 70, 239, 0.55);
+  --bg-glow: radial-gradient(1100px 640px at -8% -14%, rgba(217, 70, 239, 0.36), transparent 62%), radial-gradient(820px 520px at 108% 112%, rgba(124, 58, 237, 0.24), transparent 60%), #07030e;
+  --soft: rgba(201, 87, 255, 0.16);
+  --en: #cdb0ff;
   --es: #3ddbb0;
   --es-soft: rgba(61, 219, 176, 0.13);
   --warn: #f5b544;
@@ -33,7 +37,7 @@
   --danger: #ff6b7a;
   --danger-soft: rgba(255, 107, 122, 0.15);
   --mark: rgba(245, 181, 68, 0.22);
-  --shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.7);
+  --shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.75);
 }
 /* Ivory (default): soft warm white, violet and near-black as accents. Not pure white: it glares in a long shift. */
 :root[data-pal='ivory'] {
@@ -48,6 +52,10 @@
   --primary-ink: #ffffff;
   --cta: #17141f;
   --cta-ink: #f9f8f5;
+  --cta-bg: #17141f;
+  --grad: linear-gradient(135deg, #6d3df5 0%, #b02fd6 100%);
+  --glow: rgba(124, 58, 237, 0.35);
+  --bg-glow: radial-gradient(900px 520px at -6% -10%, rgba(139, 92, 246, 0.14), transparent 60%), radial-gradient(700px 420px at 106% 108%, rgba(217, 70, 239, 0.08), transparent 60%), #f4f2ee;
   --soft: rgba(91, 61, 245, 0.1);
   --en: #5b3df5;
   --es: #0b8f72;
@@ -72,6 +80,10 @@
   --primary-ink: #ffffff;
   --cta: #8e70ff;
   --cta-ink: #ffffff;
+  --cta-bg: linear-gradient(135deg, #f2a65e 0%, #c26bff 60%, #8e70ff 100%);
+  --grad: linear-gradient(135deg, #f2a65e 0%, #c26bff 55%, #8e70ff 100%);
+  --glow: rgba(194, 107, 255, 0.45);
+  --bg-glow: radial-gradient(1000px 600px at -8% -14%, rgba(242, 166, 94, 0.16), transparent 62%), radial-gradient(800px 520px at 108% 112%, rgba(142, 112, 255, 0.2), transparent 60%), #0e0c12;
   --soft: rgba(142, 112, 255, 0.17);
   --en: #b8a8ff;
   --es: #f2a65e;
@@ -466,3 +478,58 @@ mark.alert { background: var(--danger-soft); color: var(--danger); font-weight: 
 .transcript { overflow-x: hidden; }
 @media (max-width: 520px) { .tab { padding: 0 7px; } .tabs #sideGrow { padding: 0 6px; } }
 @media (max-width: 520px) { .tab { font-size: 12.5px; } .tabs #sideGrow { font-size: 12px; } }
+
+/* =====================================================================
+   Look: glow, glass cards, gradient accents (reference: dark analytics UI)
+   ===================================================================== */
+:root { --radius: 14px; }
+body { background: var(--bg-glow, var(--bg)); background-attachment: fixed; }
+
+/* Bars of the page let the glow show through */
+.topbar { background: color-mix(in srgb, var(--panel) 72%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.toolbar { background: transparent; }
+.foot { background: color-mix(in srgb, var(--panel) 72%, transparent); backdrop-filter: blur(10px); }
+.side { background: color-mix(in srgb, var(--panel) 80%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+
+/* Cards: thin light border and a faint top highlight, like glass */
+.utt, .aviso, .nav-row, .imp-block, .me, .reader .block, .deepl-panel {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 30px -22px rgba(0, 0, 0, 0.55);
+}
+:root[data-pal='ivory'] .utt, :root[data-pal='ivory'] .aviso, :root[data-pal='ivory'] .nav-row, :root[data-pal='ivory'] .imp-block, :root[data-pal='ivory'] .me, :root[data-pal='ivory'] .reader .block {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 10px 28px -22px rgba(60, 30, 120, 0.4);
+}
+
+/* Segmented tabs with a glowing gradient pill */
+.tabseg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 13px; background: color-mix(in srgb, var(--raised) 70%, transparent); }
+.tabseg .tab { height: 28px; border-radius: 10px; }
+.tab[aria-selected='true'] { background: var(--grad); color: #fff; box-shadow: 0 6px 20px -6px var(--glow); }
+.tab .n { background: var(--grad); color: #fff; }
+.tab[aria-selected='true'] .n { background: rgba(255, 255, 255, 0.28); }
+
+/* Main buttons and accents */
+button.primary, .to-bottom { background: var(--cta-bg); border-color: transparent; color: var(--cta-ink); }
+button.primary:hover:not(:disabled) { background: var(--cta-bg); border-color: transparent; filter: brightness(1.12); box-shadow: 0 8px 24px -8px var(--glow); }
+.to-bottom { box-shadow: 0 8px 24px -8px var(--glow); }
+.mark { background: var(--grad); }
+.imp-kinds .chip[aria-pressed='true'] { background: var(--grad); border-color: transparent; color: #fff; }
+
+/* Bars: gradient fill */
+.aviso .track i, .usage-bar div, .meter div.speaking { background: var(--grad); }
+.usage-bar div[data-level='warn'] { background: var(--warn); }
+.usage-bar div[data-level='high'], .usage-bar div[data-level='full'] { background: var(--danger); }
+.meter div.speaking { box-shadow: 0 0 10px var(--glow); }
+
+/* Section marks and suggestions use the gradient */
+.reader h4::before, .imp-block h4::before { background: var(--grad); }
+.nav-group.suggested .nav-row {
+  border: 1px solid transparent;
+  background: linear-gradient(color-mix(in srgb, var(--panel) 92%, var(--primary)), color-mix(in srgb, var(--panel) 92%, var(--primary))) padding-box, var(--grad) border-box;
+}
+.nav-row:hover:not(:disabled) { border-color: var(--primary); box-shadow: 0 8px 26px -14px var(--glow); }
+.back:hover:not(:disabled) { background: var(--grad); border-color: transparent; color: #fff; }
+
+/* Numbers as tiles (Mejoras) */
+.imp-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; }
+.imp-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--raised) 60%, transparent); }
+.imp-tile small { color: var(--muted); font-size: 11px; font-weight: 600; }
+.imp-tile b { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }

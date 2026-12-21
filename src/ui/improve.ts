@@ -169,6 +169,14 @@ export function initImprove(learner: Learner) {
       return;
     }
     if (s.sessions.length) {
+      const last = s.sessions[s.sessions.length - 1];
+      const tiles = h('div', 'imp-tiles');
+      for (const [label, value] of [['Min · última sesión', String(last.minutes)], ['Frases', String(last.segs)], ['Dudosas', `${last.doubtfulPct} %`]]) {
+        const t = h('div', 'imp-tile');
+        t.append(h('small', '', label), h('b', '', value));
+        tiles.append(t);
+      }
+      statsBody.append(tiles);
       statsBody.append(h('p', 'sugg-h', 'Últimas sesiones'));
       const t = h('table', 'imp-table');
       t.innerHTML = '<thead><tr><th>Día</th><th>Min</th><th>Frases</th><th>Dudosas</th></tr></thead>';
