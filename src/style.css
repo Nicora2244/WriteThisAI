@@ -405,3 +405,24 @@ mark.alert { background: var(--danger-soft); color: var(--danger); font-weight: 
 .reader .examq::before { content: 'Pregunta de examen'; color: var(--primary); }
 .reader .blank { padding: 0 4px; border-radius: 4px; background: var(--mark); font-family: var(--mono); font-size: 0.92em; }
 .avisos { padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+
+/* Mis datos (nombre e ID del intérprete) */
+.me { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--raised) 55%, var(--panel)); }
+.me-h { display: block; margin-bottom: 2px; font-size: 12px; letter-spacing: 0.07em; text-transform: uppercase; }
+.me p { margin: 0 0 8px; }
+.me-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.me-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.me-grid input { height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); color: var(--text); font: inherit; font-size: 14px; }
+.me-line { display: flex; align-items: center; gap: 10px; }
+.me-line b { font-size: 12px; letter-spacing: 0.07em; text-transform: uppercase; }
+.me-line span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.reader b { color: var(--primary); }
+@media (max-width: 460px) { .me-grid { grid-template-columns: 1fr; } }
+
+/* Fixes: frases con partes resaltadas dentro (nombre, espacios) deben fluir como un solo texto */
+.reader blockquote { display: block; }
+.reader blockquote::before { display: block; margin-bottom: 4px; }
+.reader blockquote .q-copy { display: flex; width: fit-content; margin: 8px 0 0 auto; }
+.reader blockquote .blank, .reader blockquote b { display: inline; }
+.me-grid label { min-width: 0; }
+.me-grid input { width: 100%; min-width: 0; }

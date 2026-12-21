@@ -30,6 +30,7 @@ import { initDock } from './ui/dock.ts';
 import { Coach } from './coach/engine.ts';
 import { initAvisos } from './coach/view.ts';
 import { RULE_SECTION } from './coach/sections.ts';
+import { setProfile } from './profile.ts';
 import { loadPack } from './knowledge/store.ts';
 import { validatePack, type KnowledgePack } from './knowledge/pack.ts';
 import type { WorkerIn, WorkerOut } from './asr/worker.ts';
@@ -679,9 +680,10 @@ const dl = {
   msg: $('deeplMsg'),
   foot: $('foot'),
 };
-const FOOT_LOCAL = 'Todo se procesa en este computador. No se guarda nada: se borra al cerrar la pestaña o pulsar Borrar.';
+const FOOT_LOCAL =
+  'Todo se procesa en este computador. De la llamada no se guarda nada: se borra al cerrar la pestaña o pulsar Borrar. En este navegador solo se recuerdan tu apariencia y tus datos (nombre e ID).';
 const FOOT_DEEPL =
-  'La transcripción se hace en este computador y no se guarda. Solo las frases que traduzcas se envían a DeepL.';
+  'La transcripción se hace en este computador y no se guarda. Solo las frases que traduzcas se envían a DeepL. En este navegador solo se recuerdan tu apariencia, tus datos (nombre e ID) y la conexión con DeepL.';
 
 let deepl: Settings = loadSettings();
 const refreshDeepl = () => {
@@ -860,6 +862,11 @@ if (demo) {
   if (tab === 'notes' || tab === 'manual' || tab === 'data') dock.show(tab);
   const secParam = new URLSearchParams(location.search).get('sec');
   if (secParam) dock.showManual(secParam);
+  const meParam = new URLSearchParams(location.search).get('me');
+  if (meParam) {
+    setProfile({ name: meParam.split(',')[0] ?? '', id: meParam.split(',')[1] ?? '' });
+    dock.setPack(pack);
+  }
   const itemParam = new URLSearchParams(location.search).get('item');
   if (itemParam) dock.showManualItem(itemParam);
   };

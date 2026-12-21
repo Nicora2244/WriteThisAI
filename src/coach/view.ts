@@ -6,6 +6,7 @@ import { copyText, flashCopied } from '../ui/clipboard.ts';
 import { noteById, scriptById, type KnowledgePack } from '../knowledge/pack.ts';
 import type { Coach } from './engine.ts';
 import { RULE_SECTION } from './sections.ts';
+import { getProfile, personalize } from '../profile.ts';
 import type { Action, Advisory, AdvisoryKind } from './types.ts';
 
 const KIND: Record<AdvisoryKind, string> = {
@@ -47,7 +48,7 @@ export function resolveAction(a: Action, pack: KnowledgePack | null): Resolved |
   if (a.type === 'text') return { label: a.label, text: a.text, insertable: a.label.toLowerCase().includes('notas') };
   if (a.type === 'script') {
     const s = scriptById(pack, a.id);
-    return s ? { label: a.label ?? s.title, text: s.text, insertable: false } : null;
+    return s ? { label: a.label ?? s.title, text: personalize(s.text, getProfile()), insertable: false } : null;
   }
   const n = noteById(pack, a.id);
   if (!n) return null;

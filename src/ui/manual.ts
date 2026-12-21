@@ -6,6 +6,7 @@ import { icon } from './icons.ts';
 import { copyText, flashCopied } from './clipboard.ts';
 import { htmlToText, sanitizeHtml } from '../knowledge/sanitize.ts';
 import type { KnowledgePack, PackItem, PackScript } from '../knowledge/pack.ts';
+import { getProfile, hasProfile, personalize, setProfile } from '../profile.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -78,12 +79,13 @@ export function initManual(): Manual {
     const top = h('div', 'say-h');
     top.append(h('span', 'lang', s.lang === 'en' ? 'EN · decir' : 'ES · decir'));
     if (s.title) top.append(h('small', '', s.hint ? `${s.title} · ${s.hint}` : s.title));
+    const text = personalize(s.text, getProfile());
     const btn = Object.assign(h('button', 'copy-btn q-copy'), { title: 'Copiar' });
     btn.append(icon('copy'), 'Copiar');
     btn.onclick = async () => {
-      if (await copyText(s.text)) flashCopied(btn, true);
+      if (await copyText(text)) flashCopied(btn, true);
     };
-    row.append(top, h('p', '', s.text), btn);
+    row.append(top, h('p', '', text), btn);
     return row;
   }
 
@@ -113,8 +115,45 @@ export function initManual(): Manual {
   const scriptsOf = (sec: string) => pack?.scripts.filter((s) => s.section === sec) ?? [];
 
   // ---------- Screens ----------
+  // The interpreter's own name and ID, filled into the scripts that ask for them.
+  let editingProfile = false;
+  function profileCard() {
+    const p = getProfile();
+    const box = h('section', 'me');
+    if (hasProfile(p) && !editingProfile) {
+      const line = h('div', 'me-line');
+      line.append(h('b', '', 'Mis datos'), h('span', '', [p.name, p.id && `ID ${p.id}`].filter(Boolean).join(' · ')));
+      const edit = h('button', 'chip', 'Editar');
+      edit.onclick = () => {
+        editingProfile = true;
+        render();
+      };
+      line.append(edit);
+      box.append(line);
+      return box;
+    }
+    box.append(h('b', 'me-h', 'Mis datos'), h('p', 'small muted', 'Se escriben solos en las frases que piden tu nombre y tu ID. Se guardan solo en este navegador.'));
+    const grid = h('div', 'me-grid');
+    const field = (label: string, key: 'name' | 'id', ph: string) => {
+      const l = h('label', '', label);
+      const i = Object.assign(h('input'), { type: 'text', placeholder: ph, value: p[key], autocomplete: 'off', spellcheck: false, maxLength: key === 'name' ? 80 : 40 });
+      i.addEventListener('input', () => setProfile({ ...getProfile(), [key]: i.value }));
+      l.append(i);
+      return l;
+    };
+    grid.append(field('Mi nombre', 'name', 'Como te presentas'), field('Mi ID de intérprete', 'id', 'Ej. 12345'));
+    const done = h('button', 'chip', 'Listo');
+    done.onclick = () => {
+      editingProfile = false;
+      render();
+    };
+    box.append(grid, done);
+    return box;
+  }
+
   function renderHome() {
     if (!pack) return;
+    view.append(profileCard());
     const sug = suggested.map(sectionOf).filter((s): s is NonNullable<typeof s> => !!s);
     if (sug.length) {
       const box = h('section', 'nav-group suggested');
@@ -166,7 +205,7 @@ export function initManual(): Manual {
     // Each sub-heading starts its own card, so the parts of a topic are clearly separate.
     const body = h('div', 'html reader');
     let cur: HTMLElement | null = null;
-    for (const node of [...sanitizeHtml(it.html).childNodes]) {
+    for (const node of [...sanitizeHtml(personalize(it.html, getProfile(), true)).childNodes]) {
       if (!cur && node.nodeType === 3 && !(node.textContent ?? '').trim()) continue;
       if (!cur || (node instanceof Element && node.tagName === 'H4')) {
         cur = h('section', 'block');
