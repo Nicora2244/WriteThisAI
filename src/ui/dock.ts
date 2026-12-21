@@ -123,6 +123,7 @@ export function initDock(onPackChange: (pack: KnowledgePack | null) => void = ()
   const rutaTab = tabs.find((t) => t.dataset.tab === 'ruta');
   const ruta = initRuta({
     insertNote: (t) => insert(t),
+    importPack: () => $<HTMLInputElement>('packFile').click(),
     onSuggestions: (n) => rutaTab?.classList.toggle('has-sug', n > 0),
   });
 

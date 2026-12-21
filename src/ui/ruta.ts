@@ -6,7 +6,7 @@ import { icon } from './icons.ts';
 import { copyText, flashCopied } from './clipboard.ts';
 import { noteById, scriptById, type KnowledgePack } from '../knowledge/pack.ts';
 import { getProfile, personalize } from '../profile.ts';
-import { HUB, NODE_BY_ID, ROOT, type FlowNode } from '../ruta/graph.ts';
+import { HUB, NODES, NODE_BY_ID, ROOT, type FlowNode } from '../ruta/graph.ts';
 import type { Action } from '../coach/types.ts';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
@@ -27,11 +27,23 @@ export interface Ruta {
 
 export interface RutaDeps {
   insertNote: (text: string) => void;
+  /** Opens the file chooser to (re)import the knowledge file. */
+  importPack: () => void;
   /** Called when the set of suggestions changes (to mark the tab). */
   onSuggestions?: (n: number) => void;
 }
 
 const MAX_PAST = 5;
+
+/** How many scripts or notes the route asks for that the knowledge file does not have. */
+function missingTexts(pack: KnowledgePack | null): number {
+  if (!pack) return 0;
+  const scripts = new Set(pack.scripts.map((s) => s.id));
+  const notes = new Set(pack.notes.map((n) => n.id));
+  const ids = new Set<string>();
+  for (const n of NODES) for (const s of n.sections ?? []) for (const a of s.actions) if (a.type !== 'text' && !(a.type === 'script' ? scripts : notes).has(a.id)) ids.add(a.type + a.id);
+  return ids.size;
+}
 
 export function initRuta(deps: RutaDeps): Ruta {
   const root = document.getElementById('rutaView')!;
@@ -135,6 +147,19 @@ export function initRuta(deps: RutaDeps): Ruta {
     home.onclick = () => api.reset();
     bar.append(back, home);
     root.append(bar);
+
+    // An outdated or missing knowledge file leaves screens empty: say so, with a way to fix it.
+    const missing = missingTexts(pack);
+    if (!pack || missing > 0 || !Object.keys(pack.flowSteps ?? {}).length) {
+      const warn = h('div', 'ruta-warn');
+      warn.append(
+        h('p', '', !pack ? 'Falta tu archivo de conocimiento: sin él la Ruta no tiene frases.' : `Tu archivo de conocimiento es de una versión anterior (faltan ${missing} frases de la Ruta). Impórtalo de nuevo para completarlo.`),
+      );
+      const b = h('button', 'primary', !pack ? 'Importar archivo' : 'Actualizar archivo');
+      b.onclick = () => deps.importPack();
+      warn.append(b);
+      root.append(warn);
+    }
 
     // Suggestions from what the coach hears
     const sug = suggested.filter((id) => id !== current() && NODE_BY_ID.has(id));

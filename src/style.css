@@ -571,3 +571,5 @@ button.primary:hover:not(:disabled) { background: var(--cta-bg); border-color: t
 .tabseg .tab { padding: 0 8px; font-size: 13px; }
 .tabs { gap: 6px; }
 @media (max-width: 520px) { .tabseg .tab { padding: 0 6px; font-size: 12.5px; } }
+.ruta-warn { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 11px 13px; border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); border-radius: 12px; background: var(--warn-soft); }
+.ruta-warn p { margin: 0; font-size: 13.5px; line-height: 1.45; }

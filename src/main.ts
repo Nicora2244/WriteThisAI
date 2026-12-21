@@ -908,7 +908,7 @@ if (demo) {
   if (itemParam) dock.showManualItem(itemParam);
   };
   // Dev only: use the local knowledge file if it was built (private/ is never published).
-  void fetch('/private/knowledge-pack.json')
+  void fetch(new URLSearchParams(location.search).has('nopack') ? '/missing.json' : '/private/knowledge-pack.json')
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => {
       if (!j) return;
